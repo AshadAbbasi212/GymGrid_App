@@ -1,0 +1,346 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Activity,
+  Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  LogIn,
+  LogOut,
+  Search,
+  UserCheck,
+} from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/app-shell";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MetricStrip, StatCard } from "@/components/ui/stat-card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ApiError, apiRequest } from "@/lib/api-client";
+import type { AttendanceRead, MemberRead, PaginatedResponse } from "@/lib/types";
+import { useDebouncedValue } from "@/lib/use-debounce";
+import { cn } from "@/lib/utils";
+
+const STATUS_TABS: { label: string; value: string }[] = [
+  { label: "All Visits", value: "" },
+  { label: "On Floor", value: "checked_in" },
+  { label: "Checked Out", value: "checked_out" },
+];
+
+export default function GymAttendancePage() {
+  const queryClient = useQueryClient();
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const [page, setPage] = useState(1);
+  const [checkInMemberId, setCheckInMemberId] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const membersQuery = useQuery({
+    queryKey: ["gym-active-members-for-checkin"],
+    queryFn: () =>
+      apiRequest<PaginatedResponse<MemberRead>>("/members", {
+        params: { status: "active", page: 1, page_size: 100 },
+      }),
+  });
+
+  const attendanceQuery = useQuery({
+    queryKey: ["gym-attendance", selectedDate, statusFilter, debouncedSearch, page],
+    queryFn: () =>
+      apiRequest<PaginatedResponse<AttendanceRead>>("/attendance", {
+        params: {
+          attendance_date: selectedDate,
+          status: statusFilter || undefined,
+          search: debouncedSearch,
+          page,
+          page_size: 15,
+        },
+      }),
+  });
+
+  const checkInMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<AttendanceRead>("/attendance/check-in", {
+        method: "POST",
+        body: JSON.stringify({
+          member_id: Number(checkInMemberId),
+          notes: notes || null,
+        }),
+      }),
+    onSuccess: (rec) => {
+      void queryClient.invalidateQueries({ queryKey: ["gym-attendance"] });
+      setCheckInMemberId("");
+      setNotes("");
+      toast.success(`${rec.member_name} checked in.`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : "Failed to check in member");
+    },
+  });
+
+  const checkOutMutation = useMutation({
+    mutationFn: (recordId: number) =>
+      apiRequest<AttendanceRead>(`/attendance/${recordId}/check-out`, { method: "POST" }),
+    onSuccess: (rec) => {
+      void queryClient.invalidateQueries({ queryKey: ["gym-attendance"] });
+      toast.success(`${rec.member_name} checked out.`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : "Failed to check out");
+    },
+  });
+
+  const activeMembers = membersQuery.data?.items ?? [];
+  const records = attendanceQuery.data?.items ?? [];
+  const onFloorCount = records.filter((r) => !r.check_out_at).length;
+  const checkedOutCount = records.filter((r) => Boolean(r.check_out_at)).length;
+
+  return (
+    <AppShell
+      title="Daily Attendance"
+      subtitle="Front-desk check-in terminal and live floor occupancy log"
+    >
+      {/* KPI Overview */}
+      <MetricStrip columns={3}>
+        <StatCard
+          label="Visits Listed"
+          value={attendanceQuery.data?.total ?? "—"}
+          subtext={`Selected date: ${selectedDate}`}
+          icon={<ClipboardCheck className="h-4 w-4" />}
+          accent="indigo"
+        />
+        <StatCard
+          label="Currently On Floor"
+          value={onFloorCount}
+          subtext="Active check-ins on this page"
+          icon={<Activity className="h-4 w-4" />}
+          accent="emerald"
+        />
+        <StatCard
+          label="Completed Sessions"
+          value={checkedOutCount}
+          subtext="Signed out cleanly"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          accent="sky"
+        />
+      </MetricStrip>
+
+      {/* Quick Check-In Desk */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-muted-foreground" />
+            Quick Member Check-In
+          </CardTitle>
+          <CardDescription>
+            Admit an active member to the training floor with optional front-desk notes
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col sm:flex-row gap-3">
+          <Select
+            id="checkin-member-select"
+            name="member_id"
+            aria-label="Select active member to check in"
+            value={checkInMemberId}
+            onChange={(e) => setCheckInMemberId(e.target.value)}
+            className="sm:w-72"
+          >
+            <option value="">Select active member...</option>
+            {activeMembers.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.full_name} ({m.membership_plan_name || "Active"})
+              </option>
+            ))}
+          </Select>
+          <Input
+            id="checkin-notes"
+            name="notes"
+            aria-label="Session check-in notes"
+            placeholder="Session notes (e.g. Locker key issued)..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="sm:max-w-xs"
+          />
+          <Button
+            disabled={!checkInMemberId || checkInMutation.isPending}
+            onClick={() => checkInMutation.mutate()}
+          >
+            <LogIn className="h-4 w-4" />
+            {checkInMutation.isPending ? "Checking In..." : "Check In Member"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Daily Attendance Table */}
+      <Card>
+        <CardHeader className="space-y-4 border-b border-border/60">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <CardTitle>Floor Log ({selectedDate})</CardTitle>
+              <CardDescription>Chronological check-ins and checkout timestamps</CardDescription>
+            </div>
+            <div className="inline-flex rounded-xl bg-muted/80 p-1 border border-border/60 self-start lg:self-auto">
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.value);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                    statusFilter === tab.value
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative sm:w-48">
+              <Calendar className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="attendance-date"
+                name="attendance_date"
+                aria-label="Attendance date"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  setSelectedDate(e.target.value);
+                  setPage(1);
+                }}
+                className="pl-9"
+              />
+            </div>
+            <div className="relative sm:w-64">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="attendance-search"
+                name="search"
+                aria-label="Search member visits"
+                placeholder="Search member..."
+                className="pl-9"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {attendanceQuery.isLoading ? (
+            <div className="p-6 space-y-3">
+              {[...Array(4)].map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : records.length === 0 ? (
+            <EmptyState
+              icon={<ClipboardCheck className="h-6 w-6" />}
+              title="No attendance records for this filter"
+              description={`No member check-ins were logged on ${selectedDate} matching your filters.`}
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Member</TableHead>
+                  <TableHead>Plan</TableHead>
+                  <TableHead>Check In</TableHead>
+                  <TableHead>Check Out</TableHead>
+                  <TableHead>Notes</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {records.map((rec) => (
+                  <TableRow key={rec.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={rec.member_name} size="sm" />
+                        <div>
+                          <p className="font-semibold text-foreground">{rec.member_name}</p>
+                          <p className="text-xs text-muted-foreground">{rec.member_email}</p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{rec.plan_name || "No plan"}</Badge>
+                    </TableCell>
+                    <TableCell className="text-sm tabular-nums">
+                      {new Date(rec.check_in_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </TableCell>
+                    <TableCell className="text-sm tabular-nums">
+                      {rec.check_out_at ? (
+                        new Date(rec.check_out_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      ) : (
+                        <Badge variant="success" dot>
+                          On Floor
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{rec.notes || "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {!rec.check_out_at ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={checkOutMutation.isPending}
+                          onClick={() => checkOutMutation.mutate(rec.id)}
+                        >
+                          <LogOut className="h-3.5 w-3.5" />
+                          Check Out
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Completed</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+
+          {attendanceQuery.data && records.length > 0 && (
+            <Pagination
+              page={attendanceQuery.data.page}
+              totalPages={attendanceQuery.data.total_pages}
+              total={attendanceQuery.data.total}
+              onPageChange={setPage}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </AppShell>
+  );
+}
