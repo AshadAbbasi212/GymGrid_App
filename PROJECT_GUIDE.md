@@ -1,146 +1,111 @@
 # GymGrid — Program Features & Functionalities Guide
 
-**GymGrid** is a multi-tenant **Gym & Fitness Studio Management Platform** that lets multiple independent fitness facilities operate under a single application while keeping each gym's data completely isolated (`gym_id`). It provides dedicated portals and workflows for **Platform Super Admins**, **Gym Administrators**, **Studio Members**, and **Public Visitors**.
+**GymGrid** is a multi-tenant **Gym & Fitness Studio Management Platform** that enables multiple independent gyms and fitness clubs to run their complete operations under one platform while keeping each facility's data strictly isolated (`gym_id`).
 
 ---
 
-## 1. Core Capabilities at a Glance
+## 1. Core Platform Features
 
-- **Multi-Gym Tenant Isolation**: Every gym operates inside its own isolated scope (`gym_id`). Gym Admins can only view and manage their own facility's members, plans, lockers, attendance, payments, reminders, reports, and audit logs.
-- **Role-Based Access Control**: Strict enforcement across both frontend navigation (`proxy.ts`) and backend API permissions for three roles: `super_admin`, `gym_admin`, and `member`.
-- **Self-Service Onboarding & Registration**: Prospective studio owners can apply through a public onboarding request form, and new athletes/members can register an account, browse gyms, pick a membership plan, and activate their membership online.
-- **Complete Membership Lifecycle**: Enrollment, plan assignment, duration tracking (`start_date` / `end_date`), expiration countdown, activation/deactivation, plan switching, renewals, and cross-gym transfers.
-- **Billing, Overdue Tracking & PDF Receipts**: Manual and enrollment-linked fee recording (`cash`, `bank`, `card`), payment statuses (`paid`, `pending`, `failed`), overdue balance tracking, and downloadable PDF receipts (`GG-PAY-*`).
-- **Front-Desk Attendance & Floor Occupancy**: Real-time member check-in and check-out tracking, live "currently checked in" status, and per-member visit history.
-- **Locker Inventory Management**: Unique locker numbering per gym, live occupancy tracking, and instant assignment or release tied to active members.
-- **Automated Reminders & Email Logging**: Scheduled background checks (plus manual triggers) that notify members with upcoming expirations or overdue fees and keep a searchable reminder history log.
-- **Analytics, CSV Exports & Audit Trail**: Monthly revenue and plan uptake breakdowns, downloadable revenue/member CSV reports, and immutable audit logs tracking administrative actions.
-- **Adaptive Editorial UI**: Light (`#F6F5F1`) and Dark (`#101113` with `#D9F99D` accents) theme support across marketing pages and role workspaces.
+- **Multi-Gym Tenant Isolation**: Every gym operates within its own isolated workspace (`gym_id`). Gym Administrators can only view and manage their assigned facility's members, membership plans, lockers, attendance, payments, reminders, reports, and audit logs.
+- **Role-Based Workspaces**: Dedicated portals and permissions across **Super Admin** (`/admin`), **Gym Admin** (`/gym`), **Member** (`/member`, `/onboarding`), and **Public Visitors** (`/`, `/gyms`, `/about`, `/request-gym`).
+- **Multi-Currency Support**: Each gym configures its own billing currency (`USD`, `PKR`, `EUR`, `GBP`, `AED`, `CAD`, `AUD`, `INR`), reflected across public gym listings, dashboards, plans, analytics, reminders, and downloadable PDF receipts.
+- **QR Code Digital Passes & Front-Desk Scanning**: Every member receives a scannable QR digital membership pass on `/member` (`GYMGRID:MEMBER:<member_id>:<gym_id>`), and reception staff can check members in by searching or scanning/entering their pass code.
+- **Dual In-App Reminders (Member & Admin)**: Automated daily sweeps, manual reminder sweeps, and check-in triggers notify **both** the member and the gym administrator via a live header notification bell (with independent read/unread tracking) and an urgent alert banner in the Member Portal.
+- **Front-Desk Reception Check-In Warnings**: Selecting a member or scanning their pass on `/gym/attendance` immediately warns reception staff if the member's plan is expiring within 7 days or if they have an unpaid/overdue fee.
+- **Account Security & Protection**: HttpOnly cookie authentication with automatic session refresh, Argon2 password hashing, single-use forgot/reset password links, token-version invalidation on logout/password reset, and rate limiting on public auth and gym application endpoints.
+- **Editorial Adaptive Theme**: Supports both Light (`#F6F5F1` stone) and Dark (`#101113` matte charcoal with `#D9F99D` lime-volt highlights) modes across public pages and dashboards.
 
 ---
 
-## 2. Authentication, Sessions & Account Settings
+## 2. Authentication, Password Recovery & Settings
 
-### What the Program Does
-- **Sign Up (`/register`)**: New users can register a `member` account with username, email, password (minimum 8 characters), first name, last name, phone, and address. Upon registration, the user receives an active session and is routed to `/onboarding`.
-- **Sign In (`/login`)**: Users can log in using either their **username** or **email address** plus password. Once authenticated, GymGrid automatically routes them based on their role:
-  - `super_admin` -> `/admin`
-  - `gym_admin` -> `/gym`
-  - `member` -> `/member` (or `/onboarding` if they have not enrolled in a gym yet)
-- **Automatic Session Refresh & Protection**: Sessions use short-lived access tokens and refresh tokens stored securely in HttpOnly cookies (`gymgrid_access_token`, `gymgrid_refresh_token`, `gymgrid_role`). When an access token expires during use, the session refreshes seamlessly in the background.
-- **Sign Out**: Clears session cookies across the client and invalidates the active session.
-- **Personal Account Settings (`/settings`)**: Available to all authenticated roles (`super_admin`, `gym_admin`, `member`):
-  - Update profile information (first name, last name, phone, address).
-  - Change account password (validates current password and increments `token_version` to revoke older refresh tokens).
+- **Member Sign Up (`/register`)**: New users register an account (`username`, `email`, `password`, name, phone, address) and proceed directly to gym onboarding (`/onboarding`).
+- **Sign In (`/login`)**: Accepts either **username** or **email** and automatically directs users to their role dashboard (`/admin`, `/gym`, `/member`, or `/onboarding`).
+- **Forgot & Reset Password (`/forgot-password`, `/reset-password`)**: Users can request a time-limited, single-use password reset link by email; resetting the password invalidates older sessions automatically.
+- **Unified Account Settings (`/settings`)**: Available to Super Admins, Gym Admins, and Members to update personal contact info (`first_name`, `last_name`, `phone`, `address`) or change their password.
+- **Sign Out**: Revokes active session tokens and clears authentication cookies.
 
 ---
 
 ## 3. Public Experience (No Login Required)
 
-| Page | Functionality |
+| Page | Features |
 | :--- | :--- |
-| **Landing Page (`/`)** | Presents the GymGrid platform overview, highlights role capabilities for Platform Admins, Gym Admins, and Members, and provides direct entry points to sign in, register, explore gyms, or apply to onboard a studio. |
-| **Registered Gyms Directory (`/gyms`)** | Lists all active participating gyms (`is_active = true`) along with each gym's address, contact number, and active membership plans (name, price, duration in days, and description). |
-| **About (`/about`)** | Explains the platform's purpose, multi-facility design, and core modules for facility operators and members. |
-| **Request Gym Onboarding (`/request-gym`)** | Public inquiry form where gym owners submit their studio name, email, phone, and onboarding message (`GymRequest` stored as `pending`) for Super Admin review. |
+| **Landing Page (`/`)** | Platform overview highlighting capabilities for Super Admins, Gym Admins, and Members with quick navigation to register, sign in, browse gyms, or request studio onboarding. |
+| **Registered Gyms Directory (`/gyms`)** | Searchable catalog of active participating gyms showing facility address, phone number, active membership tiers, duration terms, and prices formatted in each gym's currency. |
+| **About (`/about`)** | Overview of GymGrid's multi-facility design and core modules. |
+| **Request Gym Onboarding (`/request-gym`)** | Public application form for gym owners to apply to join GymGrid with their contact details and inquiry message. |
 
 ---
 
-## 4. Platform Super Admin Functionalities (`/admin`)
+## 4. Super Admin Features (`/admin`)
 
-Designed for the platform owner managing the entire network of fitness studios.
+Designed for the platform owner overseeing all registered studios.
 
-### A. Platform Dashboard & Gyms Management (`/admin`)
-- **Platform KPIs**: Displays platform-wide totals for registered gyms, active gyms, total members, gym admins, and pending onboarding requests.
-- **Create Gym**: Provision a new fitness facility with name, address, contact number, and active/inactive toggle.
-- **Edit & Toggle Gyms**: Update any gym's details or activate/deactivate its status.
-- **Delete Gym**: Remove a gym and its scoped tenant records.
-- **Search & Pagination**: Search gyms by keyword and paginate through registered locations.
-
-### B. Gym Administrators Management (`/admin/gym-admins`)
-- **Provision Gym Admins**: Create a `gym_admin` user account and link it directly to one specific gym (`GymAdmin`).
-- **Update & Reassign**: Edit administrator details or reassign an administrator to a different gym.
-- **Remove Admin**: Delete a gym administrator assignment/account.
-
-### C. Gym Onboarding Requests (`/admin/requests`)
-- **Review Studio Applications**: Filter and inspect all incoming requests submitted via `/request-gym` by status (`pending`, `approved`, `rejected`).
-- **Approve / Reject Workflow**: Update request statuses as studios are reviewed and onboarded.
+- **Platform Overview & Gyms Management (`/admin`)**:
+  - Live platform KPIs (total gyms, gym admins, active members, monthly revenue, pending requests).
+  - Search, paginate, create, edit (name, address, contact, currency, active status), and delete gyms.
+- **Gym Administrators Management (`/admin/gym-admins`)**:
+  - Create Gym Admin accounts linked to a specific facility, edit profile details or active status, reassign an admin to another gym, and remove admin accounts.
+- **Gym Onboarding Requests & 1-Click Provisioning (`/admin/requests`)**:
+  - Filter applications by status (`All`, `Pending`, `Approved`, `Rejected`) and search by applicant or message.
+  - **1-Click Approve & Provision**: Atomically approves a studio request, creates the new `Gym` (with chosen currency), and provisions its primary `GymAdmin` login in one step.
+  - Supports standalone **Approve** / **Reject** status updates as well.
+- **Platform Notification Bell**: View unread renewal/overdue reminder alerts across gyms from the top header.
 
 ---
 
-## 5. Gym Admin Functionalities (`/gym`)
+## 5. Gym Admin Features (`/gym`)
 
-Designed for studio owners and front-desk staff. Every action below operates strictly within the logged-in admin's assigned gym (`gym_id`).
+Designed for studio owners and front-desk operators, strictly scoped to their assigned gym (`gym_id`).
 
-### A. Studio Operations Dashboard (`/gym`)
-- **Real-Time Studio Metrics**:
-  - **Active Members**: Total active and total enrolled members in the gym.
-  - **Revenue This Month**: Total paid membership collections for the current month alongside active membership tiers.
-  - **Expiring Within 7 Days**: Count of members nearing plan expiration plus currently expired count.
-  - **Unpaid / Overdue**: Count and dollar total of pending/overdue balances.
-- **Locker Inventory Bar**: Live percentage and occupied/available locker summary with direct link to locker management.
-- **Actionable Feeds**: Lists of **Members Expiring Within 7 Days** and **Recent Payments**, plus quick navigation links.
-
-### B. Member Enrollment & Management (`/gym/members` & `/gym/members/[id]`)
-- **Search & Status Filtering**: Search members by name, username, or email and filter by `active`, `expired`, `expiring_soon`, or `inactive`.
-- **Enroll New Member**: One-step onboarding modal creating the user login, member profile, selected membership plan (`start_date` and calculated `end_date`), initial payment entry (method & status), and optional locker assignment.
-- **Member Detail Workspace (`/gym/members/[id]`)**:
-  - Edit member personal information and membership dates.
-  - **Assign or Renew Plan**: Assign a new plan or renew an existing one, recalculating `start_date`/`end_date` and automatically recording the corresponding payment.
-  - **Activate / Deactivate Access**: Immediately enable or suspend a member's access (`is_active`).
-  - **Member Payment Ledger**: View every transaction associated with that specific member and download individual receipts.
-  - **Delete Member**: Permanently remove a member record (releasing any assigned locker).
-
-### C. Attendance & Floor Check-In (`/gym/attendance`)
-- **Floor Occupancy Tracking**: Shows how many members are currently checked in on the gym floor.
-- **Check-In**: Select an active member (with optional visit notes) and log their arrival timestamp (`check_in_at`). Prevents duplicate active check-ins when already on the floor.
-- **Check-Out**: Sign out an active visit (`check_out_at`) either by member or by specific attendance record.
-- **Attendance History**: Paginated log showing member, date, check-in time, check-out time, status badge, and notes.
-
-### D. Locker Inventory (`/gym/lockers`)
-- **Manage Lockers**: Create lockers with unique per-gym locker numbers (e.g., `IP-01`), rename/edit them, or remove unused lockers.
-- **Occupancy Status**: Clearly displays `Available` vs `Occupied` lockers along with the assigned member's name.
-- **Assign & Unassign**: Assign any available locker to a member in the same gym (automatically blocking double-assignment) or release an occupied locker back into available inventory.
-
-### E. Membership Plans (`/gym/plans`)
-- **Tier Configuration**: Create, edit, and delete gym-specific membership plans with:
-  - Plan name & description
-  - Price (`>= 0`)
-  - Duration in days (`> 0`, e.g., 30, 90, 180, 365)
-  - Active/Inactive availability flag (controls whether new/onboarding members can select it)
-
-### F. Payments, Overdue Fees & PDF Receipts (`/gym/payments`)
-- **Payment Ledger**: Browse and filter all gym transactions by payment status (`paid`, `pending`, `failed`), payment method (`cash`, `bank`, `card`), or member.
-- **Record Payment**: Manually log a payment for a member with amount, date, optional due date, method, status, and notes.
-- **Overdue Fees View**: Dedicated view listing unpaid/pending invoices (`due_date` / `pending` status) so staff can follow up and update status to `paid` once collected.
-- **Downloadable PDF Receipts**: Every payment can be exported as a formatted PDF receipt (`gymgrid-receipt-{id}.pdf`) showing receipt number (`GG-PAY-{id:06d}`), facility details, member details, amount, payment method, status, and date.
-
-### G. Reminders & Automated Scheduling (`/gym/reminders`)
-- **Automated Background Runs**: Runs periodically on a configurable interval (`REMINDER_INTERVAL_HOURS`) to detect:
-  - Members whose plan is expiring soon (`expiring_soon`)
-  - Members with unpaid or overdue balances (`overdue_fee`)
-- **Duplicate Prevention & Logging**: Logs each notification (`ReminderLog`) with recipient email, subject, message, type, and timestamp so staff can audit what reminders were sent.
-- **Manual Trigger**: Gym Admins can trigger an immediate reminder scan on demand from `/gym/reminders` and filter logs by reminder type.
-
-### H. Reports & CSV Exports (`/gym/reports`)
-- **Monthly Revenue Breakdown**: Displays monthly collections over time alongside plan popularity/member distribution across active tiers.
-- **CSV Export Downloads**:
-  - **Revenue Report (`gymgrid-revenue-report.csv`)**: Exports transaction and revenue records for accounting/spreadsheets.
-  - **Members Report (`gymgrid-members-report.csv`)**: Exports the gym's member roster, plans, dates, and status.
-
-### I. Audit Logs (`/gym/audit-logs`)
-- **Accountability Trail**: Automatically logs key administrative mutations across members, plans, lockers, payments, and reminders—recording who performed the action (`actor_username`), target entity (`entity_type` & `entity_id`), action type, summary description, structured change payload (`changes_json`), and timestamp.
+- **Facility Operations Dashboard (`/gym`)**:
+  - Edit facility info (`name`, `address`, `contact_number`, `currency`).
+  - Pending Activation alert banner linking straight to self-onboarded members awaiting fee confirmation.
+  - Real-time KPIs: Active Members, Revenue This Month, Expiring Within 7 Days, and Unpaid / Overdue count & balance.
+  - Locker Inventory utilization bar (`%` occupied vs available).
+  - Actionable tables for **Expiring Within 7 Days** and **Recent Payments**.
+- **Members Management & Lifecycle (`/gym/members` & `/gym/members/[id]`)**:
+  - Search by name, username, email, or phone; filter by status (`All`, `Active`, `Pending Activation`, `Expiring Soon`, `Expired`, `Inactive`) and membership plan; sort and paginate.
+  - **Enroll New Member**: Create user login, assign membership plan & dates, set initial payment status/method, and optionally assign an available **locker** in one form.
+  - **Member Detail Workspace (`/gym/members/[id]`)**: Edit member profile and term dates, assign or renew plans with automatic payment creation, activate or deactivate access, view member billing history with PDF receipts, and cleanly delete members (automatically releasing assigned lockers and removing user credentials).
+- **Daily Attendance & Floor Check-In (`/gym/attendance`)**:
+  - **Full-Day Facility Counters**: Live SQL totals for **Visits Today**, **Currently On Floor**, and **Completed Sessions**.
+  - **Async Searchable Check-In & QR Pass Scan**: Search active members on demand (no dropdown limit) or paste/scan a member's QR pass code (`GYMGRID:MEMBER:<id>:<gym_id>`) or numeric ID for instant check-in.
+  - **Reception Check-In Warnings**: Automatically alerts staff before and during check-in when a member's plan expires within 7 days or has an unpaid/overdue balance, and records an in-app notification for both Member and Admin.
+  - **Check-Out & Visit History**: One-click check-out with date, floor status tabs (`All Visits`, `On Floor`, `Checked Out`), and search.
+- **Locker Inventory (`/gym/lockers`)**:
+  - Grid and table views to add, rename, filter (`All`, `Available`, `Occupied`), search, and delete lockers.
+  - Assign lockers to members using an async searchable member picker or release occupied lockers cleanly.
+- **Membership Plans (`/gym/plans`)**:
+  - Grid and table views showing price, daily cost breakdown, duration, and active/inactive toggle.
+  - Create, edit, and delete facility plans (blocking deletion while active members hold the plan).
+- **Payments, Overdue Fees & PDF Receipts (`/gym/payments`)**:
+  - Filter ledger by status (`paid`, `pending`, `failed`), payment method (`cash`, `bank`, `card`), and keyword search.
+  - Record manual payments via searchable member picker; status syncing safely applies to the latest billing cycle without unintended flips from historical edits.
+  - Dedicated **Overdue Fees** tab listing past-due/unpaid accounts with days overdue and 1-click **Collect Fee**.
+  - Generate formatted **PDF Receipts** (`GG-PAY-{id}`) displaying gym info, currency-formatted amount, method, and status.
+- **Reminders & In-App Alerts (`/gym/reminders` & Notification Bell)**:
+  - Automated periodic sweeps plus on-demand **Run Reminder Sweep** detect memberships expiring within 7 days (`expiring_soon`) and overdue balances (`overdue_fee`) with 24-hour deduplication.
+  - Sends in-app alerts to **both** the Gym Admin's header bell (linking to the member's profile) and the Member's portal/bell, with filterable logs on `/gym/reminders`.
+- **Analytics & CSV Exports (`/gym/reports`)**:
+  - Interactive monthly bar chart comparing paid revenue vs pending dues across 3, 6, or 12 months.
+  - Membership plan adoption table showing active member share per tier.
+  - One-click **Export Revenue CSV** and **Export Members CSV** downloads.
+- **Audit Logs (`/gym/audit-logs`)**:
+  - Immutable activity trail recording creations, updates, deletions, plan assignments, locker changes, payments, and check-ins/check-outs with actor, entity, summary, and timestamp.
 
 ---
 
-## 6. Member Portal Functionalities (`/onboarding`, `/member`, `/member/change-plan`)
+## 6. Member Portal Features (`/onboarding`, `/member`, `/member/change-plan`)
 
-Designed for registered athletes and gym members managing their own fitness membership.
+Designed for gym members managing their own membership.
 
-| Page | What Members Can Do |
-| :--- | :--- |
-| **Gym Onboarding (`/onboarding`)** | First-time setup for newly registered members without an active gym membership. Lets them choose any active gym, review its plans, select a plan and payment method, and enroll immediately. |
-| **Member Dashboard (`/member`)** | Displays the member's **Digital Membership Pass** (gym name, current plan, price, `start_date`, `end_date`, days remaining countdown, Active/Expired status), **Assigned Locker** number, **Recent Gym Visits** (check-in/out log), and **Payment History** with one-click **PDF Receipt** downloads. |
-| **Update / Change Plan (`/member/change-plan`)** | Lets members renew their current plan, upgrade/downgrade tiers within their gym, or transfer their membership to another participating GymGrid facility, calculating updated start/end dates and recording the new payment. |
-| **Account Settings (`/settings`)** | Update personal profile info (name, phone, address) and change account password. |
-s
+- **Self-Service Gym Onboarding (`/onboarding`)**:
+  - Newly registered members browse active participating gyms, compare plans and pricing, select a payment method, enter contact details, and complete registration.
+- **Member Dashboard (`/member`)**:
+  - **Live Reminder Banner & Header Bell**: Displays active alerts when membership is pending activation, expiring within 7 days, or overdue, with unread notification dismissal and quick renewal link.
+  - **Digital Membership Pass & QR Code**: Live pass showing gym name, active plan, status badge (`Active`, `Expired`, `Pending Activation`), term progress bar, days remaining, and a scannable QR code (`GYMGRID:MEMBER:<id>:<gym_id>`) for front-desk check-in.
+  - **Contact Profile, Assigned Locker, Payment History & Recent Visits**: Quick phone/address updates, locker display, personal billing ledger with PDF receipt downloads, and recent floor check-in/check-out records.
+- **Update / Renew / Transfer Plan (`/member/change-plan`)**:
+  - Renew or switch plans within the current gym (keeping unexpired active access intact) or transfer to another participating GymGrid facility (automatically releasing any previous locker).
