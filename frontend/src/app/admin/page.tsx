@@ -30,6 +30,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricStrip, StatCard } from "@/components/ui/stat-card";
 import {
@@ -44,12 +45,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type { DashboardStatsRead, GymRead, PaginatedResponse } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, SUPPORTED_CURRENCIES } from "@/lib/utils";
 
 const gymSchema = z.object({
   name: z.string().min(2, "Gym name is required"),
   address: z.string().min(3, "Address is required"),
   contact_number: z.string().min(5, "Contact number is required"),
+  currency: z.string().min(3, "Currency is required").max(10),
   is_active: z.boolean(),
 });
 
@@ -83,12 +85,12 @@ export default function SuperAdminGymsPage() {
     formState: { errors },
   } = useForm<GymFormValues>({
     resolver: zodResolver(gymSchema),
-    defaultValues: { name: "", address: "", contact_number: "", is_active: true },
+    defaultValues: { name: "", address: "", contact_number: "", currency: "USD", is_active: true },
   });
 
   const openCreate = () => {
     setEditingGym(null);
-    reset({ name: "", address: "", contact_number: "", is_active: true });
+    reset({ name: "", address: "", contact_number: "", currency: "USD", is_active: true });
     setDialogOpen(true);
   };
 
@@ -98,6 +100,7 @@ export default function SuperAdminGymsPage() {
       name: gym.name,
       address: gym.address,
       contact_number: gym.contact_number,
+      currency: gym.currency || "USD",
       is_active: gym.is_active,
     });
     setDialogOpen(true);
@@ -357,16 +360,28 @@ export default function SuperAdminGymsPage() {
             />
             {errors.address && <p className="text-xs text-rose-500">{errors.address.message}</p>}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="gym-contact">Contact Number</Label>
-            <Input
-              id="gym-contact"
-              placeholder="+1 (555) 234-5678"
-              {...register("contact_number")}
-            />
-            {errors.contact_number && (
-              <p className="text-xs text-rose-500">{errors.contact_number.message}</p>
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="gym-contact">Contact Number</Label>
+              <Input
+                id="gym-contact"
+                placeholder="+1 (555) 234-5678"
+                {...register("contact_number")}
+              />
+              {errors.contact_number && (
+                <p className="text-xs text-rose-500">{errors.contact_number.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="gym-currency">Currency</Label>
+              <Select id="gym-currency" {...register("currency")}>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
           <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer select-none">
             <input

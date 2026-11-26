@@ -124,6 +124,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forgot Password */
+        post: operations["forgot_password_api_v1_auth_forgot_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_api_v1_auth_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/gyms": {
         parameters: {
             query?: never;
@@ -280,6 +314,26 @@ export interface paths {
         head?: never;
         /** Update Gym Request Status */
         patch: operations["update_gym_request_status_api_v1_gym_requests__request_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/gym-requests/{request_id}/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Provision Gym From Request
+         * @description Approve an onboarding inquiry and atomically create its Gym and GymAdmin.
+         */
+        post: operations["provision_gym_from_request_api_v1_gym_requests__request_id__provision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/plans": {
@@ -666,6 +720,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Attendance Summary */
+        get: operations["get_attendance_summary_api_v1_attendance_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance": {
         parameters: {
             query?: never;
@@ -883,6 +954,20 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** AttendanceSummaryRead */
+        AttendanceSummaryRead: {
+            /**
+             * Attendance Date
+             * Format: date
+             */
+            attendance_date: string;
+            /** Total Visits */
+            total_visits: number;
+            /** Currently Checked In */
+            currently_checked_in: number;
+            /** Completed Sessions */
+            completed_sessions: number;
+        };
         /** AuditLogRead */
         AuditLogRead: {
             /** Id */
@@ -924,10 +1009,20 @@ export interface components {
             active_members: number;
             /** Inactive Members */
             inactive_members: number;
+            /**
+             * Pending Activation Count
+             * @default 0
+             */
+            pending_activation_count: number;
             /** Expiring Soon */
             expiring_soon: number;
             /** Expired Members */
             expired_members: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
             /** Revenue This Month */
             revenue_this_month: string;
             /** Pending Payments Count */
@@ -950,6 +1045,14 @@ export interface components {
             total_gym_admins?: number | null;
             /** Pending Gym Requests */
             pending_gym_requests?: number | null;
+        };
+        /** ForgotPasswordRequest */
+        ForgotPasswordRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
         };
         /** GymAdminCreate */
         GymAdminCreate: {
@@ -1033,6 +1136,11 @@ export interface components {
             /** Contact Number */
             contact_number: string;
             /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /**
              * Is Active
              * @default true
              */
@@ -1048,6 +1156,11 @@ export interface components {
             address: string;
             /** Contact Number */
             contact_number: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
             /** Is Active */
             is_active: boolean;
             /**
@@ -1095,6 +1208,44 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** GymRequestProvision */
+        GymRequestProvision: {
+            /** Gym Name */
+            gym_name: string;
+            /** Gym Address */
+            gym_address: string;
+            /** Gym Contact Number */
+            gym_contact_number: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Admin Username */
+            admin_username: string;
+            /**
+             * Admin Email
+             * Format: email
+             */
+            admin_email: string;
+            /** Admin Password */
+            admin_password: string;
+            /** Admin First Name */
+            admin_first_name: string;
+            /** Admin Last Name */
+            admin_last_name: string;
+            /**
+             * Admin Phone
+             * @default
+             */
+            admin_phone: string;
+        };
+        /** GymRequestProvisionResponse */
+        GymRequestProvisionResponse: {
+            request: components["schemas"]["GymRequestRead"];
+            gym: components["schemas"]["GymRead"];
+            gym_admin: components["schemas"]["GymAdminRead"];
+        };
         /** GymRequestRead */
         GymRequestRead: {
             /** Id */
@@ -1131,6 +1282,8 @@ export interface components {
             address?: string | null;
             /** Contact Number */
             contact_number?: string | null;
+            /** Currency */
+            currency?: string | null;
             /** Is Active */
             is_active?: boolean | null;
         };
@@ -1251,6 +1404,8 @@ export interface components {
             address: string;
             /** Membership Plan Id */
             membership_plan_id?: number | null;
+            /** Locker Id */
+            locker_id?: number | null;
             /** Start Date */
             start_date?: string | null;
             /** End Date */
@@ -1280,6 +1435,11 @@ export interface components {
             gym_id: number;
             /** Gym Name */
             gym_name: string;
+            /**
+             * Gym Currency
+             * @default USD
+             */
+            gym_currency: string;
             /** Username */
             username: string;
             /** Email */
@@ -1362,6 +1522,11 @@ export interface components {
             gym_id: number;
             /** Gym Name */
             gym_name: string;
+            /**
+             * Gym Currency
+             * @default USD
+             */
+            gym_currency: string;
             /** Username */
             username: string;
             /** Email */
@@ -1467,6 +1632,11 @@ export interface components {
             gym_id: number;
             /** Gym Name */
             gym_name?: string | null;
+            /**
+             * Gym Currency
+             * @default USD
+             */
+            gym_currency: string;
             /** Name */
             name: string;
             /** Price */
@@ -1508,6 +1678,11 @@ export interface components {
         };
         /** MonthlyReportRead */
         MonthlyReportRead: {
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
             /** Months */
             months: components["schemas"]["MonthlyReportRow"][];
             /** Plans */
@@ -1546,6 +1721,11 @@ export interface components {
             gym_id: number;
             /** Gym Name */
             gym_name: string;
+            /**
+             * Gym Currency
+             * @default USD
+             */
+            gym_currency: string;
             /** Member Name */
             member_name: string;
             /** Member Email */
@@ -1753,6 +1933,11 @@ export interface components {
             gym_id: number;
             /** Gym Name */
             gym_name?: string | null;
+            /**
+             * Gym Currency
+             * @default USD
+             */
+            gym_currency: string;
             /** Member Name */
             member_name?: string | null;
             /** Member Email */
@@ -1838,6 +2023,11 @@ export interface components {
             address: string;
             /** Contact Number */
             contact_number: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
             /** Plans */
             plans?: components["schemas"]["MembershipPlanRead"][];
         };
@@ -1916,6 +2106,13 @@ export interface components {
          * @enum {string}
          */
         RequestStatus: "pending" | "approved" | "rejected";
+        /** ResetPasswordRequest */
+        ResetPasswordRequest: {
+            /** Token */
+            token: string;
+            /** New Password */
+            new_password: string;
+        };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -2193,6 +2390,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_auth_forgot_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
             };
         };
         responses: {
@@ -2681,6 +2944,41 @@ export interface operations {
             };
         };
     };
+    provision_gym_from_request_api_v1_gym_requests__request_id__provision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GymRequestProvision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymRequestProvisionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_plans_api_v1_plans_get: {
         parameters: {
             query?: {
@@ -2853,7 +3151,7 @@ export interface operations {
             query?: {
                 gym_id?: number | null;
                 plan_id?: number | null;
-                status?: ("active" | "inactive" | "expired" | "expiring_soon") | null;
+                status?: ("active" | "inactive" | "pending_activation" | "expired" | "expiring_soon") | null;
                 is_active?: boolean | null;
                 search?: string | null;
                 sort_by?: "created_at" | "start_date" | "end_date" | "name";
@@ -3712,6 +4010,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_AttendanceRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_attendance_summary_api_v1_attendance_summary_get: {
+        parameters: {
+            query?: {
+                gym_id?: number | null;
+                attendance_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSummaryRead"];
                 };
             };
             /** @description Validation Error */

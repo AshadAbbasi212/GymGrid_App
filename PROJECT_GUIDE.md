@@ -143,3 +143,4 @@ Designed for registered athletes and gym members managing their own fitness memb
 | **Member Dashboard (`/member`)** | Displays the member's **Digital Membership Pass** (gym name, current plan, price, `start_date`, `end_date`, days remaining countdown, Active/Expired status), **Assigned Locker** number, **Recent Gym Visits** (check-in/out log), and **Payment History** with one-click **PDF Receipt** downloads. |
 | **Update / Change Plan (`/member/change-plan`)** | Lets members renew their current plan, upgrade/downgrade tiers within their gym, or transfer their membership to another participating GymGrid facility, calculating updated start/end dates and recording the new payment. |
 | **Account Settings (`/settings`)** | Update personal profile info (name, phone, address) and change account password. |
+s

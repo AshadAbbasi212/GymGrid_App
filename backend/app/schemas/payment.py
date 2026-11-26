@@ -32,6 +32,7 @@ class PaymentRead(BaseModel):
     member_id: int
     gym_id: int
     gym_name: str | None = None
+    gym_currency: str = "USD"
     member_name: str | None = None
     member_email: str | None = None
     amount: Decimal
@@ -49,6 +50,7 @@ class OverdueFeeRead(BaseModel):
     member_id: int
     gym_id: int
     gym_name: str
+    gym_currency: str = "USD"
     member_name: str
     member_email: str
     phone: str

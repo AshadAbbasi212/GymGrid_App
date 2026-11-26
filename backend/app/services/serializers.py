@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,6 +19,13 @@ from app.schemas.plan import MembershipPlanRead
 
 def today_utc() -> date:
     return datetime.now(UTC).date()
+
+
+def format_money(amount: Decimal | float | int, currency: str = "USD") -> str:
+    code = (currency or "USD").upper()
+    if code == "USD":
+        return f"${amount:.2f}"
+    return f"{code} {amount:.2f}"
 
 
 def compute_end_date(start_date: date, duration_in_days: int) -> date:
@@ -90,6 +98,7 @@ def serialize_plan(plan: MembershipPlan) -> MembershipPlanRead:
         id=plan.id,
         gym_id=plan.gym_id,
         gym_name=plan.gym.name if plan.gym else None,
+        gym_currency=plan.gym.currency if plan.gym else "USD",
         name=plan.name,
         price=plan.price,
         duration_in_days=plan.duration_in_days,
@@ -128,6 +137,7 @@ def serialize_payment(payment: Payment) -> PaymentRead:
         member_id=payment.member_id,
         gym_id=payment.gym_id,
         gym_name=payment.gym.name if payment.gym else None,
+        gym_currency=payment.gym.currency if payment.gym else "USD",
         member_name=member_name,
         member_email=member_email,
         amount=payment.amount,
@@ -175,6 +185,7 @@ def serialize_member(member: Member, db: Session | None = None) -> MemberRead:
         user_id=member.user_id,
         gym_id=member.gym_id,
         gym_name=member.gym.name,
+        gym_currency=member.gym.currency,
         username=member.user.username,
         email=member.user.email,
         first_name=member.user.first_name,

@@ -24,10 +24,13 @@ from app.schemas.gym import (
     GymAdminUpdate,
     GymCreate,
     GymRead,
+    GymRequestProvision,
+    GymRequestProvisionResponse,
     GymRequestRead,
     GymRequestUpdate,
     GymUpdate,
 )
+from app.services.audit_service import record_audit_log
 from app.services.pagination import paginate_scalars
 from app.services.serializers import serialize_gym_admin
 
@@ -53,6 +56,7 @@ def _serialize_gym_with_counts(db: Session, gym: Gym) -> GymRead:
         name=gym.name,
         address=gym.address,
         contact_number=gym.contact_number,
+        currency=gym.currency,
         is_active=gym.is_active,
         created_at=gym.created_at,
         updated_at=gym.updated_at,
@@ -100,16 +104,27 @@ def list_gyms(
 @router.post("/gyms", response_model=GymRead, status_code=status.HTTP_201_CREATED)
 def create_gym(
     payload: GymCreate,
-    _current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> GymRead:
     gym = Gym(
         name=payload.name.strip(),
         address=payload.address.strip(),
         contact_number=payload.contact_number.strip(),
+        currency=payload.currency,
         is_active=payload.is_active,
     )
     db.add(gym)
+    db.flush()
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=gym.id,
+        entity_type="gym",
+        entity_id=gym.id,
+        action="create",
+        summary=f"Created gym '{gym.name}' ({gym.currency})",
+    )
     db.commit()
     db.refresh(gym)
     return _serialize_gym_with_counts(db, gym)
@@ -146,6 +161,8 @@ def update_gym(
         gym.address = payload.address.strip()
     if payload.contact_number is not None:
         gym.contact_number = payload.contact_number.strip()
+    if payload.currency is not None:
+        gym.currency = payload.currency
     if payload.is_active is not None:
         if current_user.role != UserRole.SUPER_ADMIN:
             raise AppException(
@@ -156,6 +173,16 @@ def update_gym(
         gym.is_active = payload.is_active
 
     db.add(gym)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=gym.id,
+        entity_type="gym",
+        entity_id=gym.id,
+        action="update",
+        summary=f"Updated gym '{gym.name}'",
+        changes=payload.model_dump(exclude_none=True),
+    )
     db.commit()
     db.refresh(gym)
     return _serialize_gym_with_counts(db, gym)
@@ -164,13 +191,23 @@ def update_gym(
 @router.delete("/gyms/{gym_id}", response_model=MessageResponse)
 def delete_gym(
     gym_id: int,
-    _current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     gym = db.get(Gym, gym_id)
     if gym is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
+    gym_name = gym.name
     db.delete(gym)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=None,
+        entity_type="gym",
+        entity_id=gym_id,
+        action="delete",
+        summary=f"Deleted gym '{gym_name}'",
+    )
     db.commit()
     return MessageResponse(message="Gym deleted successfully.")
 
@@ -218,7 +255,7 @@ def list_gym_admins(
 @router.post("/gym-admins", response_model=GymAdminRead, status_code=status.HTTP_201_CREATED)
 def create_gym_admin(
     payload: GymAdminCreate,
-    _current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> GymAdminRead:
     gym = db.get(Gym, payload.gym_id)
@@ -248,6 +285,16 @@ def create_gym_admin(
 
     admin = GymAdmin(user_id=user.id, gym_id=gym.id)
     db.add(admin)
+    db.flush()
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=gym.id,
+        entity_type="gym_admin",
+        entity_id=admin.id,
+        action="create",
+        summary=f"Assigned gym admin {user.username} to '{gym.name}'",
+    )
     db.commit()
     db.refresh(admin)
     return serialize_gym_admin(admin)
@@ -257,7 +304,7 @@ def create_gym_admin(
 def update_gym_admin(
     admin_id: int,
     payload: GymAdminUpdate,
-    _current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> GymAdminRead:
     admin = db.scalar(
@@ -292,6 +339,16 @@ def update_gym_admin(
 
     db.add(user)
     db.add(admin)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=admin.gym_id,
+        entity_type="gym_admin",
+        entity_id=admin.id,
+        action="update",
+        summary=f"Updated gym admin {user.username}",
+        changes=payload.model_dump(exclude_none=True),
+    )
     db.commit()
     db.refresh(admin)
     return serialize_gym_admin(admin)
@@ -300,7 +357,7 @@ def update_gym_admin(
 @router.delete("/gym-admins/{admin_id}", response_model=MessageResponse)
 def delete_gym_admin(
     admin_id: int,
-    _current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     admin = db.get(GymAdmin, admin_id)
@@ -309,8 +366,19 @@ def delete_gym_admin(
             status.HTTP_404_NOT_FOUND, "Gym admin not found.", code="gym_admin_not_found"
         )
     user = admin.user
+    gym_id = admin.gym_id
+    username = user.username
     db.delete(admin)
     db.delete(user)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=gym_id,
+        entity_type="gym_admin",
+        entity_id=admin_id,
+        action="delete",
+        summary=f"Removed gym admin {username}",
+    )
     db.commit()
     return MessageResponse(message="Gym admin removed successfully.")
 
@@ -351,7 +419,7 @@ def list_gym_requests(
 def update_gym_request_status(
     request_id: int,
     payload: GymRequestUpdate,
-    _current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> GymRequestRead:
     req = db.get(GymRequest, request_id)
@@ -361,6 +429,96 @@ def update_gym_request_status(
         )
     req.status = payload.status
     db.add(req)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=None,
+        entity_type="gym_request",
+        entity_id=req.id,
+        action="update",
+        summary=f"Marked gym request '{req.name}' as {payload.status.value}",
+    )
     db.commit()
     db.refresh(req)
     return GymRequestRead.model_validate(req)
+
+
+@router.post(
+    "/gym-requests/{request_id}/provision",
+    response_model=GymRequestProvisionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def provision_gym_from_request(
+    request_id: int,
+    payload: GymRequestProvision,
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN))],
+    db: Annotated[Session, Depends(get_db)],
+) -> GymRequestProvisionResponse:
+    """Approve an onboarding inquiry and atomically create its Gym and GymAdmin."""
+    req = db.get(GymRequest, request_id)
+    if req is None:
+        raise AppException(
+            status.HTTP_404_NOT_FOUND, "Gym request not found.", code="request_not_found"
+        )
+    if req.status == RequestStatus.APPROVED:
+        raise AppException(
+            status.HTTP_409_CONFLICT,
+            "This gym request has already been approved.",
+            code="already_approved",
+        )
+
+    username = payload.admin_username.strip()
+    email = payload.admin_email.lower().strip()
+    if db.scalar(select(User.id).where(User.username == username)) is not None:
+        raise AppException(status.HTTP_409_CONFLICT, "Username already exists.", code="conflict")
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        raise AppException(status.HTTP_409_CONFLICT, "Email already exists.", code="conflict")
+
+    gym = Gym(
+        name=payload.gym_name.strip(),
+        address=payload.gym_address.strip(),
+        contact_number=payload.gym_contact_number.strip(),
+        currency=payload.currency,
+        is_active=True,
+    )
+    db.add(gym)
+    db.flush()
+
+    user = User(
+        username=username,
+        email=email,
+        hashed_password=hash_password(payload.admin_password),
+        first_name=payload.admin_first_name.strip(),
+        last_name=payload.admin_last_name.strip(),
+        phone=payload.admin_phone.strip(),
+        address=payload.gym_address.strip(),
+        role=UserRole.GYM_ADMIN,
+        is_active=True,
+    )
+    db.add(user)
+    db.flush()
+
+    admin = GymAdmin(user_id=user.id, gym_id=gym.id)
+    db.add(admin)
+    req.status = RequestStatus.APPROVED
+    db.add(req)
+    db.flush()
+
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=gym.id,
+        entity_type="gym_request",
+        entity_id=req.id,
+        action="provision",
+        summary=f"Approved & provisioned gym '{gym.name}' with admin {user.username}",
+    )
+    db.commit()
+    db.refresh(req)
+    db.refresh(gym)
+    db.refresh(admin)
+    return GymRequestProvisionResponse(
+        request=GymRequestRead.model_validate(req),
+        gym=_serialize_gym_with_counts(db, gym),
+        gym_admin=serialize_gym_admin(admin),
+    )

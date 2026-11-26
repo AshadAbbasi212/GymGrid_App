@@ -285,10 +285,10 @@ export default function GymPlansPage() {
                 <CardContent className="space-y-3">
                   <div className="flex items-baseline gap-2">
                     <span className="font-display text-3xl font-bold tracking-tight tabular-nums">
-                      {formatCurrency(plan.price)}
+                      {formatCurrency(plan.price, plan.gym_currency)}
                     </span>
                     <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                      ({formatCurrency(dailyRate)} / day)
+                      ({formatCurrency(dailyRate, plan.gym_currency)} / day)
                     </span>
                   </div>
                   <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
@@ -347,10 +347,10 @@ export default function GymPlansPage() {
                       <TableCell className="font-semibold">{plan.name}</TableCell>
                       <TableCell className="tabular-nums">{plan.duration_in_days} days</TableCell>
                       <TableCell className="font-semibold tabular-nums">
-                        {formatCurrency(plan.price)}
+                        {formatCurrency(plan.price, plan.gym_currency)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {formatCurrency(dailyRate)}/day
+                        {formatCurrency(dailyRate, plan.gym_currency)}/day
                       </TableCell>
                       <TableCell className="max-w-xs truncate text-muted-foreground">
                         {plan.description || "—"}

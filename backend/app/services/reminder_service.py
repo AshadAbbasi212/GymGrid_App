@@ -8,7 +8,7 @@ from app.models.membership import Member
 from app.models.operations import ReminderLog
 from app.schemas.operations import ReminderRunSummary
 from app.services.email_service import EmailBackend, get_email_backend
-from app.services.serializers import compute_expiry_info, today_utc
+from app.services.serializers import compute_expiry_info, format_money, today_utc
 
 
 def run_due_and_renewal_reminders(
@@ -64,7 +64,7 @@ def run_due_and_renewal_reminders(
             reminder_type = ReminderType.OVERDUE_FEE
             due_str = end_date.isoformat() if end_date else "immediately"
             amount_str = (
-                f"${member.membership_plan.price:.2f}"
+                format_money(member.membership_plan.price, member.gym.currency)
                 if member.membership_plan
                 else "your membership fee"
             )

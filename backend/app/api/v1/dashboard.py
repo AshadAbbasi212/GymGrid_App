@@ -41,6 +41,7 @@ def get_dashboard_stats(
 
     active_members = 0
     inactive_members = 0
+    pending_activation_count = 0
     expiring_soon = 0
     expired_members = 0
     unpaid_or_overdue_count = 0
@@ -51,6 +52,11 @@ def get_dashboard_stats(
             active_members += 1
         else:
             inactive_members += 1
+
+        if not member.is_active and any(
+            p.status == PaymentStatus.PENDING for p in member.payments
+        ):
+            pending_activation_count += 1
 
         if is_expired:
             expired_members += 1
@@ -111,12 +117,18 @@ def get_dashboard_stats(
             or 0
         )
 
+    currency = "USD"
+    if scoped_gym_id is not None:
+        currency = db.scalar(select(Gym.currency).where(Gym.id == scoped_gym_id)) or "USD"
+
     return DashboardStatsRead(
         total_members=len(members),
         active_members=active_members,
         inactive_members=inactive_members,
+        pending_activation_count=pending_activation_count,
         expiring_soon=expiring_soon,
         expired_members=expired_members,
+        currency=currency,
         revenue_this_month=revenue_this_month,
         pending_payments_count=pending_payments_count,
         pending_payments_amount=pending_payments_amount,

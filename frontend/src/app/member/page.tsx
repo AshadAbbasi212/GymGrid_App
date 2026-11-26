@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { MemberQrCode } from "@/components/member-qr-code";
 import { AppShell } from "@/components/app-shell";
 import { useAuth } from "@/components/providers";
 import { Avatar } from "@/components/ui/avatar";
@@ -184,7 +185,7 @@ export default function MemberPortalPage() {
                   <p className="font-semibold">{profile.user.full_name}</p>
                   <p className="text-xs text-[#9c9b94]">
                     {member.membership_plan_name || "No Plan"} •{" "}
-                    {formatCurrency(member.membership_plan_price)}
+                    {formatCurrency(member.membership_plan_price, member.gym_currency)}
                   </p>
                 </div>
               </div>
@@ -210,6 +211,10 @@ export default function MemberPortalPage() {
                   <span>Start: {formatDate(member.start_date)}</span>
                   <span>Expires: {formatDate(member.end_date)}</span>
                 </div>
+              </div>
+
+              <div className="mt-5">
+                <MemberQrCode memberId={member.id} gymId={member.gym_id} />
               </div>
             </div>
 
@@ -323,7 +328,7 @@ export default function MemberPortalPage() {
                             </TableCell>
                             <TableCell>{payment.gym_name || member.gym_name}</TableCell>
                             <TableCell className="font-semibold tabular-nums">
-                              {formatCurrency(payment.amount)}
+                              {formatCurrency(payment.amount, payment.gym_currency)}
                             </TableCell>
                             <TableCell className="capitalize">{payment.payment_method}</TableCell>
                             <TableCell>

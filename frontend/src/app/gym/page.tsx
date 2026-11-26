@@ -30,6 +30,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricStrip, StatCard } from "@/components/ui/stat-card";
 import {
@@ -49,12 +50,13 @@ import type {
   PaginatedResponse,
   PaymentRead,
 } from "@/lib/types";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, SUPPORTED_CURRENCIES } from "@/lib/utils";
 
 const gymEditSchema = z.object({
   name: z.string().min(2, "Gym name is required"),
   address: z.string().min(3, "Address is required"),
   contact_number: z.string().min(5, "Contact number is required"),
+  currency: z.string().min(3).max(10),
 });
 
 type GymEditValues = z.infer<typeof gymEditSchema>;
@@ -113,6 +115,7 @@ export default function GymDashboardPage() {
       name: gym.name,
       address: gym.address,
       contact_number: gym.contact_number,
+      currency: gym.currency || "USD",
     });
     setEditGymOpen(true);
   };
@@ -197,6 +200,28 @@ export default function GymDashboardPage() {
         </Card>
       )}
 
+      {/* Pending Self-Registration Banner */}
+      {(stats?.pending_activation_count ?? 0) > 0 && (
+        <Card className="border-amber-500/30 bg-amber-500/10">
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 text-sm">
+            <div className="flex items-center gap-2.5">
+              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                <strong>{stats?.pending_activation_count}</strong>{" "}
+                {stats?.pending_activation_count === 1 ? "member is" : "members are"} awaiting fee
+                confirmation and activation.
+              </span>
+            </div>
+            <Link
+              href="/gym/members?status=pending_activation"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Review Queue <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Unified Editorial 4-KPI Strip */}
       <MetricStrip>
         <StatCard
@@ -208,7 +233,7 @@ export default function GymDashboardPage() {
         />
         <StatCard
           label="Revenue This Month"
-          value={stats ? formatCurrency(stats.revenue_this_month) : "—"}
+          value={stats ? formatCurrency(stats.revenue_this_month, stats.currency) : "—"}
           subtext={`${stats?.total_plans ?? 0} active plans`}
           icon={<DollarSign className="h-4 w-4" />}
           accent="indigo"
@@ -223,9 +248,9 @@ export default function GymDashboardPage() {
         <StatCard
           label="Unpaid / Overdue"
           value={stats?.unpaid_or_overdue_count ?? "—"}
-          subtext={`${stats ? formatCurrency(stats.pending_payments_amount) : "$0.00"} across ${
-            stats?.pending_payments_count ?? 0
-          } pending`}
+          subtext={`${
+            stats ? formatCurrency(stats.pending_payments_amount, stats.currency) : "$0.00"
+          } across ${stats?.pending_payments_count ?? 0} pending`}
           icon={<AlertCircle className="h-4 w-4" />}
           accent="rose"
         />
@@ -386,7 +411,7 @@ export default function GymDashboardPage() {
                         </div>
                       </TableCell>
                       <TableCell className="font-semibold tabular-nums">
-                        {formatCurrency(p.amount)}
+                        {formatCurrency(p.amount, p.gym_currency)}
                       </TableCell>
                       <TableCell className="capitalize text-xs text-muted-foreground">
                         {p.payment_method}
@@ -432,12 +457,24 @@ export default function GymDashboardPage() {
             <Textarea id="edit-gym-address" rows={2} {...register("address")} />
             {errors.address && <p className="text-xs text-rose-500">{errors.address.message}</p>}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="edit-gym-contact">Contact Number</Label>
-            <Input id="edit-gym-contact" {...register("contact_number")} />
-            {errors.contact_number && (
-              <p className="text-xs text-rose-500">{errors.contact_number.message}</p>
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="edit-gym-contact">Contact Number</Label>
+              <Input id="edit-gym-contact" {...register("contact_number")} />
+              {errors.contact_number && (
+                <p className="text-xs text-rose-500">{errors.contact_number.message}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-gym-currency">Currency</Label>
+              <Select id="edit-gym-currency" {...register("currency")}>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <Button type="button" variant="outline" onClick={() => setEditGymOpen(false)}>

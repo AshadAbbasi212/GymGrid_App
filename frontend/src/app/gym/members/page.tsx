@@ -43,6 +43,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
+  LockerRead,
   MemberDetailRead,
   MemberRead,
   MembershipPlanRead,
@@ -54,6 +55,7 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 const STATUS_TABS: { label: string; value: string }[] = [
   { label: "All", value: "" },
   { label: "Active", value: "active" },
+  { label: "Pending Activation", value: "pending_activation" },
   { label: "Expiring Soon", value: "expiring_soon" },
   { label: "Expired", value: "expired" },
   { label: "Inactive", value: "inactive" },
@@ -68,6 +70,7 @@ const createMemberSchema = z.object({
   phone: z.string().max(20),
   address: z.string().max(500),
   membership_plan_id: z.string(),
+  locker_id: z.string(),
   start_date: z.string(),
   end_date: z.string(),
   payment_method: z.enum(["cash", "bank", "card"]),
@@ -86,7 +89,14 @@ const assignPlanSchema = z.object({
 type CreateMemberValues = z.infer<typeof createMemberSchema>;
 type AssignPlanValues = z.infer<typeof assignPlanSchema>;
 
-const VALID_STATUSES = new Set(["", "active", "expiring_soon", "expired", "inactive"]);
+const VALID_STATUSES = new Set([
+  "",
+  "active",
+  "pending_activation",
+  "expiring_soon",
+  "expired",
+  "inactive",
+]);
 
 function GymMembersContent() {
   const queryClient = useQueryClient();
@@ -110,6 +120,15 @@ function GymMembersContent() {
       apiRequest<PaginatedResponse<MembershipPlanRead>>("/plans", {
         params: { page: 1, page_size: 100 },
       }),
+  });
+
+  const availableLockersQuery = useQuery({
+    queryKey: ["gym-lockers-available"],
+    queryFn: () =>
+      apiRequest<PaginatedResponse<LockerRead>>("/lockers", {
+        params: { is_available: true, page: 1, page_size: 100 },
+      }),
+    enabled: createOpen,
   });
 
   const membersQuery = useQuery({
@@ -139,6 +158,7 @@ function GymMembersContent() {
       phone: "",
       address: "",
       membership_plan_id: "",
+      locker_id: "",
       start_date: new Date().toISOString().slice(0, 10),
       end_date: "",
       payment_method: "cash",
@@ -173,6 +193,7 @@ function GymMembersContent() {
           membership_plan_id: values.membership_plan_id
             ? Number(values.membership_plan_id)
             : null,
+          locker_id: values.locker_id ? Number(values.locker_id) : null,
           start_date: values.start_date || null,
           end_date: values.end_date || null,
           is_active: values.payment_status === "paid",
@@ -183,6 +204,8 @@ function GymMembersContent() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["gym-members"] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-lockers"] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-lockers-available"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       setCreateOpen(false);
       createForm.reset();
@@ -247,6 +270,7 @@ function GymMembersContent() {
   });
 
   const plans = plansQuery.data?.items ?? [];
+  const availableLockers = availableLockersQuery.data?.items ?? [];
   const members = membersQuery.data?.items ?? [];
 
   return (
@@ -402,7 +426,7 @@ function GymMembersContent() {
                         <div>
                           <p className="font-semibold text-sm">{member.membership_plan_name}</p>
                           <p className="text-xs text-muted-foreground tabular-nums">
-                            {formatCurrency(member.membership_plan_price)}
+                            {formatCurrency(member.membership_plan_price, member.gym_currency)}
                           </p>
                         </div>
                       ) : (
@@ -621,16 +645,29 @@ function GymMembersContent() {
             <Label htmlFor="m-address">Address</Label>
             <Textarea id="m-address" rows={2} {...createForm.register("address")} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="m-plan">Membership Plan</Label>
-            <Select id="m-plan" {...createForm.register("membership_plan_id")}>
-              <option value="">No plan yet</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {formatCurrency(p.price)} ({p.duration_in_days}d)
-                </option>
-              ))}
-            </Select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="m-plan">Membership Plan</Label>
+              <Select id="m-plan" {...createForm.register("membership_plan_id")}>
+                <option value="">No plan yet</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {formatCurrency(p.price, p.gym_currency)} ({p.duration_in_days}d)
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="m-locker">Assign Locker (optional)</Label>
+              <Select id="m-locker" {...createForm.register("locker_id")}>
+                <option value="">No locker</option>
+                {availableLockers.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    Locker #{l.locker_number}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -687,7 +724,7 @@ function GymMembersContent() {
               <option value="">Select plan</option>
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} — {formatCurrency(p.price)} ({p.duration_in_days}d)
+                  {p.name} — {formatCurrency(p.price, p.gym_currency)} ({p.duration_in_days}d)
                 </option>
               ))}
             </Select>

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.rate_limit import rate_limit
 from app.db.session import get_db
 from app.models.gym import Gym, GymRequest
 from app.schemas.common import PaginatedResponse
@@ -38,6 +39,7 @@ def list_public_gyms(
             name=gym.name,
             address=gym.address,
             contact_number=gym.contact_number,
+            currency=gym.currency,
             plans=[serialize_plan(plan) for plan in gym.plans if plan.is_active],
         )
         for gym in gyms
@@ -51,7 +53,12 @@ def list_public_gyms(
     )
 
 
-@router.post("/gym-requests", response_model=GymRequestRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/gym-requests",
+    response_model=GymRequestRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("public_gym_requests", max_requests=10, window_seconds=60))],
+)
 def submit_gym_request(
     payload: GymRequestCreate,
     db: Annotated[Session, Depends(get_db)],

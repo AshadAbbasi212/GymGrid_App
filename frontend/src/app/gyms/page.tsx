@@ -141,7 +141,7 @@ export default function RegisteredGymsPage() {
                               </Badge>
                             </div>
                             <p className="mt-3 text-2xl font-extrabold tabular-nums">
-                              {formatCurrency(plan.price)}
+                              {formatCurrency(plan.price, plan.gym_currency || gym.currency)}
                             </p>
                             <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
                               {plan.description || "Full gym floor access and standard amenities."}

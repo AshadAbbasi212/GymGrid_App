@@ -23,7 +23,7 @@ def _extract_token(
 ) -> str | None:
     if credentials and credentials.credentials:
         return credentials.credentials
-    cookie_token = request.cookies.get("access_token")
+    cookie_token = request.cookies.get("gymgrid_access_token")
     if cookie_token:
         return cookie_token
     return None

@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.dependencies import (
@@ -21,7 +21,9 @@ from app.schemas.operations import (
     AttendanceCheckInRequest,
     AttendanceCheckOutRequest,
     AttendanceRead,
+    AttendanceSummaryRead,
 )
+from app.services.audit_service import record_audit_log
 from app.services.pagination import paginate_scalars
 from app.services.serializers import compute_expiry_info, today_utc
 
@@ -59,6 +61,37 @@ def _load_attendance_or_404(db: Session, record_id: int) -> AttendanceRecord:
             code="attendance_not_found",
         )
     return rec
+
+
+@router.get("/summary", response_model=AttendanceSummaryRead)
+def get_attendance_summary(
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    db: Annotated[Session, Depends(get_db)],
+    gym_id: int | None = Query(default=None),
+    attendance_date: date | None = Query(default=None),
+) -> AttendanceSummaryRead:
+    scoped_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=gym_id)
+    target_date = attendance_date or today_utc()
+
+    base_stmt = select(func.count(AttendanceRecord.id)).where(
+        AttendanceRecord.attendance_date == target_date
+    )
+    if scoped_gym_id is not None:
+        base_stmt = base_stmt.where(AttendanceRecord.gym_id == scoped_gym_id)
+
+    total_visits = int(db.scalar(base_stmt) or 0)
+    checked_in = int(
+        db.scalar(base_stmt.where(AttendanceRecord.check_out_at.is_(None))) or 0
+    )
+    completed = int(
+        db.scalar(base_stmt.where(AttendanceRecord.check_out_at.is_not(None))) or 0
+    )
+    return AttendanceSummaryRead(
+        attendance_date=target_date,
+        total_visits=total_visits,
+        currently_checked_in=checked_in,
+        completed_sessions=completed,
+    )
 
 
 @router.get("", response_model=PaginatedResponse[AttendanceRead])
@@ -161,6 +194,16 @@ def check_in_member(
         notes=payload.notes.strip() if payload.notes else None,
     )
     db.add(record)
+    db.flush()
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=member.gym_id,
+        entity_type="attendance",
+        entity_id=record.id,
+        action="check_in",
+        summary=f"Checked in {member.user.full_name}",
+    )
     db.commit()
     return _serialize_attendance(_load_attendance_or_404(db, record.id))
 
@@ -202,6 +245,15 @@ def check_out_by_member(
     if payload.notes:
         record.notes = payload.notes.strip()
     db.add(record)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=record.gym_id,
+        entity_type="attendance",
+        entity_id=record.id,
+        action="check_out",
+        summary=f"Checked out member #{member.id}",
+    )
     db.commit()
     return _serialize_attendance(_load_attendance_or_404(db, record.id))
 
@@ -223,5 +275,14 @@ def check_out_record(
 
     record.check_out_at = datetime.now(UTC)
     db.add(record)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=record.gym_id,
+        entity_type="attendance",
+        entity_id=record.id,
+        action="check_out",
+        summary=f"Checked out {record.member.user.full_name}",
+    )
     db.commit()
     return _serialize_attendance(_load_attendance_or_404(db, record.id))

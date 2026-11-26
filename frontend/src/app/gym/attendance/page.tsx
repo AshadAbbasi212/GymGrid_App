@@ -8,12 +8,15 @@ import {
   ClipboardCheck,
   LogIn,
   LogOut,
+  QrCode,
   Search,
   UserCheck,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { MemberCombobox } from "@/components/member-combobox";
+import { parseMemberPassCode } from "@/components/member-qr-code";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,7 +24,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricStrip, StatCard } from "@/components/ui/stat-card";
 import {
@@ -33,7 +35,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { AttendanceRead, MemberRead, PaginatedResponse } from "@/lib/types";
+import type { AttendanceRead, AttendanceSummaryRead, PaginatedResponse } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 
@@ -51,13 +53,14 @@ export default function GymAttendancePage() {
   const debouncedSearch = useDebouncedValue(search, 250);
   const [page, setPage] = useState(1);
   const [checkInMemberId, setCheckInMemberId] = useState("");
+  const [passCode, setPassCode] = useState("");
   const [notes, setNotes] = useState("");
 
-  const membersQuery = useQuery({
-    queryKey: ["gym-active-members-for-checkin"],
+  const summaryQuery = useQuery({
+    queryKey: ["gym-attendance-summary", selectedDate],
     queryFn: () =>
-      apiRequest<PaginatedResponse<MemberRead>>("/members", {
-        params: { status: "active", page: 1, page_size: 100 },
+      apiRequest<AttendanceSummaryRead>("/attendance/summary", {
+        params: { attendance_date: selectedDate },
       }),
   });
 
@@ -76,17 +79,19 @@ export default function GymAttendancePage() {
   });
 
   const checkInMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (memberIdOverride?: number) =>
       apiRequest<AttendanceRead>("/attendance/check-in", {
         method: "POST",
         body: JSON.stringify({
-          member_id: Number(checkInMemberId),
+          member_id: memberIdOverride ?? Number(checkInMemberId),
           notes: notes || null,
         }),
       }),
     onSuccess: (rec) => {
       void queryClient.invalidateQueries({ queryKey: ["gym-attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-attendance-summary"] });
       setCheckInMemberId("");
+      setPassCode("");
       setNotes("");
       toast.success(`${rec.member_name} checked in.`);
     },
@@ -100,6 +105,7 @@ export default function GymAttendancePage() {
       apiRequest<AttendanceRead>(`/attendance/${recordId}/check-out`, { method: "POST" }),
     onSuccess: (rec) => {
       void queryClient.invalidateQueries({ queryKey: ["gym-attendance"] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-attendance-summary"] });
       toast.success(`${rec.member_name} checked out.`);
     },
     onError: (err) => {
@@ -107,10 +113,17 @@ export default function GymAttendancePage() {
     },
   });
 
-  const activeMembers = membersQuery.data?.items ?? [];
+  const handlePassCodeCheckIn = () => {
+    const parsed = parseMemberPassCode(passCode);
+    if (!parsed) {
+      toast.error("Enter a valid pass code (e.g. GYMGRID:MEMBER:3:1) or member ID.");
+      return;
+    }
+    checkInMutation.mutate(parsed.memberId);
+  };
+
+  const summary = summaryQuery.data;
   const records = attendanceQuery.data?.items ?? [];
-  const onFloorCount = records.filter((r) => !r.check_out_at).length;
-  const checkedOutCount = records.filter((r) => Boolean(r.check_out_at)).length;
 
   return (
     <AppShell
@@ -120,22 +133,22 @@ export default function GymAttendancePage() {
       {/* KPI Overview */}
       <MetricStrip columns={3}>
         <StatCard
-          label="Visits Listed"
-          value={attendanceQuery.data?.total ?? "—"}
+          label="Visits Today"
+          value={summary?.total_visits ?? "—"}
           subtext={`Selected date: ${selectedDate}`}
           icon={<ClipboardCheck className="h-4 w-4" />}
           accent="indigo"
         />
         <StatCard
           label="Currently On Floor"
-          value={onFloorCount}
-          subtext="Active check-ins on this page"
+          value={summary?.currently_checked_in ?? "—"}
+          subtext="Active check-ins across facility"
           icon={<Activity className="h-4 w-4" />}
           accent="emerald"
         />
         <StatCard
           label="Completed Sessions"
-          value={checkedOutCount}
+          value={summary?.completed_sessions ?? "—"}
           subtext="Signed out cleanly"
           icon={<CheckCircle2 className="h-4 w-4" />}
           accent="sky"
@@ -150,41 +163,64 @@ export default function GymAttendancePage() {
             Quick Member Check-In
           </CardTitle>
           <CardDescription>
-            Admit an active member to the training floor with optional front-desk notes
+            Search any active member or scan their digital pass code (e.g. GYMGRID:MEMBER:3:1)
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col sm:flex-row gap-3">
-          <Select
-            id="checkin-member-select"
-            name="member_id"
-            aria-label="Select active member to check in"
-            value={checkInMemberId}
-            onChange={(e) => setCheckInMemberId(e.target.value)}
-            className="sm:w-72"
-          >
-            <option value="">Select active member...</option>
-            {activeMembers.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.full_name} ({m.membership_plan_name || "Active"})
-              </option>
-            ))}
-          </Select>
-          <Input
-            id="checkin-notes"
-            name="notes"
-            aria-label="Session check-in notes"
-            placeholder="Session notes (e.g. Locker key issued)..."
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="sm:max-w-xs"
-          />
-          <Button
-            disabled={!checkInMemberId || checkInMutation.isPending}
-            onClick={() => checkInMutation.mutate()}
-          >
-            <LogIn className="h-4 w-4" />
-            {checkInMutation.isPending ? "Checking In..." : "Check In Member"}
-          </Button>
+        <CardContent className="space-y-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <MemberCombobox
+              id="checkin-member-select"
+              ariaLabel="Search active member to check in"
+              placeholder="Search active member by name or email..."
+              statusFilter="active"
+              value={checkInMemberId}
+              onChange={(id) => setCheckInMemberId(id)}
+              className="sm:w-80"
+            />
+            <Input
+              id="checkin-notes"
+              name="notes"
+              aria-label="Session check-in notes"
+              placeholder="Session notes (e.g. Locker key issued)..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="sm:max-w-xs"
+            />
+            <Button
+              disabled={!checkInMemberId || checkInMutation.isPending}
+              onClick={() => checkInMutation.mutate(undefined)}
+            >
+              <LogIn className="h-4 w-4" />
+              {checkInMutation.isPending ? "Checking In..." : "Check In Member"}
+            </Button>
+          </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-t border-border/60 pt-3">
+            <div className="relative flex-1 sm:max-w-sm">
+              <QrCode className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="checkin-pass-code"
+                aria-label="Scan or paste pass code"
+                placeholder="Scan QR pass code (GYMGRID:MEMBER:3:1) or ID..."
+                className="pl-9 font-mono text-xs"
+                value={passCode}
+                onChange={(e) => setPassCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handlePassCodeCheckIn();
+                  }
+                }}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!passCode.trim() || checkInMutation.isPending}
+              onClick={handlePassCodeCheckIn}
+            >
+              Quick Scan Check-In
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

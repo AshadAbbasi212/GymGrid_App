@@ -96,8 +96,22 @@ def assign_plan_to_member(
     return payment
 
 
-def sync_member_status_for_payment(member: Member, payment_status: PaymentStatus) -> None:
-    if payment_status == PaymentStatus.PAID:
+def sync_member_status_for_payment(
+    db: Session,
+    member: Member,
+    payment: Payment,
+) -> None:
+    """Sync member active state only when updating or recording the latest billing record."""
+    latest_id = db.scalar(
+        select(Payment.id)
+        .where(Payment.member_id == member.id)
+        .order_by(Payment.payment_date.desc(), Payment.id.desc())
+        .limit(1)
+    )
+    if latest_id is not None and latest_id != payment.id:
+        return
+
+    if payment.status == PaymentStatus.PAID:
         member.is_active = True
-    elif payment_status == PaymentStatus.FAILED:
+    elif payment.status == PaymentStatus.FAILED:
         member.is_active = False

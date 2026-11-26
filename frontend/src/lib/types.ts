@@ -21,6 +21,8 @@ export type GymAdminUpdate = components["schemas"]["GymAdminUpdate"];
 export type GymRequestRead = components["schemas"]["GymRequestRead"];
 export type GymRequestCreate = components["schemas"]["GymRequestCreate"];
 export type GymRequestUpdate = components["schemas"]["GymRequestUpdate"];
+export type GymRequestProvision = components["schemas"]["GymRequestProvision"];
+export type GymRequestProvisionResponse = components["schemas"]["GymRequestProvisionResponse"];
 
 export type MembershipPlanRead = components["schemas"]["MembershipPlanRead"];
 export type MembershipPlanCreate = components["schemas"]["MembershipPlanCreate"];
@@ -49,6 +51,7 @@ export type DashboardStatsRead = components["schemas"]["DashboardStatsRead"];
 
 export type ReminderType = components["schemas"]["ReminderType"];
 export type AttendanceRead = components["schemas"]["AttendanceRead"];
+export type AttendanceSummaryRead = components["schemas"]["AttendanceSummaryRead"];
 export type ReminderLogRead = components["schemas"]["ReminderLogRead"];
 export type ReminderRunSummary = components["schemas"]["ReminderRunSummary"];
 export type MonthlyReportRead = components["schemas"]["MonthlyReportRead"];

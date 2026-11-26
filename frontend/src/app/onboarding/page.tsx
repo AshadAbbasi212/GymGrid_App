@@ -171,7 +171,8 @@ export default function OnboardingPage() {
                     </option>
                     {plans.map((plan) => (
                       <option key={plan.id} value={plan.id}>
-                        {plan.name} — {formatCurrency(plan.price)} ({plan.duration_in_days} days)
+                        {plan.name} — {formatCurrency(plan.price, plan.gym_currency)} (
+                        {plan.duration_in_days} days)
                       </option>
                     ))}
                   </Select>
@@ -208,7 +209,7 @@ export default function OnboardingPage() {
                           </Badge>
                         </div>
                         <p className="mt-2 text-lg font-extrabold tabular-nums">
-                          {formatCurrency(plan.price)}
+                          {formatCurrency(plan.price, plan.gym_currency)}
                         </p>
                         {plan.description && (
                           <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
@@ -229,7 +230,9 @@ export default function OnboardingPage() {
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Duration: {selectedPlan.duration_in_days} days • Amount Due:{" "}
-                    <strong className="text-foreground">{formatCurrency(selectedPlan.price)}</strong>
+                    <strong className="text-foreground">
+                      {formatCurrency(selectedPlan.price, selectedPlan.gym_currency)}
+                    </strong>
                   </p>
                 </div>
               )}

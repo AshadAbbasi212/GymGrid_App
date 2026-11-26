@@ -19,6 +19,7 @@ class MemberCreate(BaseModel):
     phone: str = Field(default="", max_length=20)
     address: str = Field(default="", max_length=500)
     membership_plan_id: int | None = None
+    locker_id: int | None = None
     start_date: date | None = None
     end_date: date | None = None
     is_active: bool = True
@@ -69,6 +70,7 @@ class MemberRead(BaseModel):
     user_id: int
     gym_id: int
     gym_name: str
+    gym_currency: str = "USD"
     username: str
     email: str
     first_name: str

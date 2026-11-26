@@ -60,7 +60,25 @@ def create_refresh_token(user_id: int, token_version: int) -> str:
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> dict[str, Any]:
+def create_password_reset_token(user_id: int, token_version: int) -> str:
+    """Issue a short-lived single-use token invalidated once token_version increments."""
+    now = datetime.now(UTC)
+    expire = now + timedelta(minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES)
+    payload: dict[str, Any] = {
+        "sub": str(user_id),
+        "tv": token_version,
+        "type": "password_reset",
+        "iat": int(now.timestamp()),
+        "exp": int(expire.timestamp()),
+        "jti": str(uuid.uuid4()),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_token(
+    token: str,
+    expected_type: Literal["access", "refresh", "password_reset"],
+) -> dict[str, Any]:
     payload = jwt.decode(
         token,
         settings.JWT_SECRET_KEY,

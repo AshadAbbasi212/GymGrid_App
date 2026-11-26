@@ -18,7 +18,16 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const PUBLIC_PATHS = new Set(["/", "/about", "/gyms", "/request-gym", "/login", "/register"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/about",
+  "/gyms",
+  "/request-gym",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+]);
 
 export function useAuth() {
   const ctx = useContext(AuthContext);

@@ -16,6 +16,13 @@ class AttendanceCheckOutRequest(BaseModel):
     notes: str | None = Field(default=None, max_length=255)
 
 
+class AttendanceSummaryRead(BaseModel):
+    attendance_date: date
+    total_visits: int
+    currently_checked_in: int
+    completed_sessions: int
+
+
 class AttendanceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -71,6 +78,7 @@ class PlanBreakdownRow(BaseModel):
 
 
 class MonthlyReportRead(BaseModel):
+    currency: str = "USD"
     months: list[MonthlyReportRow]
     plans: list[PlanBreakdownRow]
     total_revenue: Decimal

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.dependencies import require_role, resolve_scoped_gym_id
 from app.db.session import get_db
 from app.models.enums import PaymentStatus, UserRole
+from app.models.gym import Gym
 from app.models.membership import Member, MembershipPlan
 from app.models.operations import AttendanceRecord
 from app.models.payment import Payment
@@ -139,7 +140,12 @@ def _build_monthly_report(db: Session, scoped_gym_id: int | None, months: int) -
         for k in keys
     ]
 
+    currency = "USD"
+    if scoped_gym_id is not None:
+        currency = db.scalar(select(Gym.currency).where(Gym.id == scoped_gym_id)) or "USD"
+
     return MonthlyReportRead(
+        currency=currency,
         months=month_rows,
         plans=plan_rows,
         total_revenue=total_revenue,

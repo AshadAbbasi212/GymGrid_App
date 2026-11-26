@@ -18,6 +18,7 @@ from app.models.membership import Member
 from app.models.user import User
 from app.schemas.common import MessageResponse, PaginatedResponse
 from app.schemas.locker import LockerAssignRequest, LockerCreate, LockerRead, LockerUpdate
+from app.services.audit_service import record_audit_log
 from app.services.pagination import paginate_scalars
 from app.services.serializers import serialize_locker
 
@@ -114,6 +115,16 @@ def create_locker(
 
     locker = Locker(gym_id=target_gym_id, locker_number=locker_number, is_available=True)
     db.add(locker)
+    db.flush()
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=target_gym_id,
+        entity_type="locker",
+        entity_id=locker.id,
+        action="create",
+        summary=f"Created locker '{locker.locker_number}'",
+    )
     db.commit()
     return serialize_locker(_load_locker_or_404(db, locker.id))
 
@@ -145,6 +156,15 @@ def update_locker(
 
     locker.locker_number = new_number
     db.add(locker)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=locker.gym_id,
+        entity_type="locker",
+        entity_id=locker.id,
+        action="update",
+        summary=f"Renamed locker #{locker.id} to '{new_number}'",
+    )
     db.commit()
     return serialize_locker(_load_locker_or_404(db, locker.id))
 
@@ -166,7 +186,9 @@ def assign_locker(
             code="locker_unavailable",
         )
 
-    member = db.get(Member, payload.member_id)
+    member = db.scalar(
+        select(Member).options(selectinload(Member.user)).where(Member.id == payload.member_id)
+    )
     if member is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Member not found.", code="member_not_found")
     assert_gym_access(current_user, db, member.gym_id)
@@ -190,6 +212,16 @@ def assign_locker(
     locker.assigned_member_id = member.id
     locker.is_available = False
     db.add(locker)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=locker.gym_id,
+        entity_type="locker",
+        entity_id=locker.id,
+        action="assign",
+        summary=f"Assigned locker '{locker.locker_number}' to {member.user.full_name}",
+        changes={"member_id": member.id},
+    )
     db.commit()
     return serialize_locker(_load_locker_or_404(db, locker.id))
 
@@ -210,9 +242,20 @@ def unassign_locker(
             code="locker_not_assigned",
         )
 
+    prev_member_id = locker.assigned_member_id
     locker.assigned_member_id = None
     locker.is_available = True
     db.add(locker)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=locker.gym_id,
+        entity_type="locker",
+        entity_id=locker.id,
+        action="unassign",
+        summary=f"Released locker '{locker.locker_number}'",
+        changes={"previous_member_id": prev_member_id},
+    )
     db.commit()
     return serialize_locker(_load_locker_or_404(db, locker.id))
 
@@ -233,6 +276,15 @@ def delete_locker(
             code="locker_assigned",
         )
 
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=locker.gym_id,
+        entity_type="locker",
+        entity_id=locker.id,
+        action="delete",
+        summary=f"Deleted locker '{locker.locker_number}'",
+    )
     db.delete(locker)
     db.commit()
     return MessageResponse(message="Locker deleted successfully.")

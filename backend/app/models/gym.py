@@ -26,6 +26,9 @@ class Gym(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     address: Mapped[str] = mapped_column(Text, nullable=False)
     contact_number: Mapped[str] = mapped_column(String(20), nullable=False)
+    currency: Mapped[str] = mapped_column(
+        String(10), default="USD", server_default="USD", nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False

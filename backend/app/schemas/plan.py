@@ -27,6 +27,7 @@ class MembershipPlanRead(BaseModel):
     id: int
     gym_id: int
     gym_name: str | None = None
+    gym_currency: str = "USD"
     name: str
     price: Decimal
     duration_in_days: int

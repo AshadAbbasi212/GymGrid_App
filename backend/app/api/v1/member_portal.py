@@ -31,6 +31,7 @@ from app.services.membership_service import (
 )
 from app.services.pagination import paginate_scalars
 from app.services.serializers import (
+    compute_expiry_info,
     serialize_locker,
     serialize_member_detail,
     serialize_payment,
@@ -127,15 +128,20 @@ def change_my_plan(
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
     plan = validate_plan_belongs_to_gym(db, payload.membership_plan_id, gym.id)
 
-    if member.gym_id != gym.id:
+    switching_gym = member.gym_id != gym.id
+    if switching_gym:
         unassign_member_locker(db, member.id)
         member.gym_id = gym.id
+        next_active = False
+    else:
+        _, is_expired, _ = compute_expiry_info(member)
+        next_active = bool(member.is_active and not is_expired)
 
     assign_plan_to_member(
         db=db,
         member=member,
         plan=plan,
-        is_active=False,
+        is_active=next_active,
         create_payment=True,
         payment_method=payload.payment_method,
         payment_status=PaymentStatus.PENDING,

@@ -13,10 +13,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/app-shell";
+import { MemberCombobox } from "@/components/member-combobox";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -38,7 +39,6 @@ import {
 } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
-  MemberRead,
   OverdueFeeRead,
   PaginatedResponse,
   PaymentMethod,
@@ -76,14 +76,6 @@ export default function GymPaymentsPage() {
   const [overduePage, setOverduePage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const membersQuery = useQuery({
-    queryKey: ["gym-members-dropdown"],
-    queryFn: () =>
-      apiRequest<PaginatedResponse<MemberRead>>("/members", {
-        params: { page: 1, page_size: 100 },
-      }),
-  });
-
   const paymentsQuery = useQuery({
     queryKey: ["gym-payments", debouncedSearch, statusFilter, methodFilter, page],
     queryFn: () =>
@@ -110,6 +102,8 @@ export default function GymPaymentsPage() {
 
   const {
     register,
+    control,
+    setValue,
     handleSubmit,
     reset,
     formState: { errors },
@@ -124,6 +118,7 @@ export default function GymPaymentsPage() {
       notes: "",
     },
   });
+  const selectedPayMemberId = useWatch({ control, name: "member_id" });
 
   const openRecordForMember = (memberId = "", amount = 0) => {
     reset({
@@ -180,7 +175,6 @@ export default function GymPaymentsPage() {
     },
   });
 
-  const members = membersQuery.data?.items ?? [];
   const overdueCount = overdueQuery.data?.total ?? 0;
   const payments = paymentsQuery.data?.items ?? [];
   const overdueItems = overdueQuery.data?.items ?? [];
@@ -369,7 +363,7 @@ export default function GymPaymentsPage() {
                         </Link>
                       </TableCell>
                       <TableCell className="font-semibold tabular-nums">
-                        {formatCurrency(payment.amount)}
+                        {formatCurrency(payment.amount, payment.gym_currency)}
                       </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1.5 capitalize text-sm">
@@ -517,7 +511,7 @@ export default function GymPaymentsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                        {formatCurrency(item.amount_due)}
+                        {formatCurrency(item.amount_due, item.gym_currency)}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button
@@ -556,21 +550,20 @@ export default function GymPaymentsPage() {
         <form onSubmit={handleSubmit((vals) => createMutation.mutate(vals))} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="pay-member">Member</Label>
-            <Select id="pay-member" {...register("member_id")}>
-              <option value="">Select member</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.full_name} ({m.membership_plan_name || "No plan"})
-                </option>
-              ))}
-            </Select>
+            <MemberCombobox
+              id="pay-member"
+              ariaLabel="Search member for payment"
+              placeholder="Search member by name, email, or username..."
+              value={selectedPayMemberId}
+              onChange={(id) => setValue("member_id", id, { shouldValidate: true })}
+            />
             {errors.member_id && (
               <p className="text-xs text-rose-500">{errors.member_id.message}</p>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="pay-amount">Amount ($)</Label>
+              <Label htmlFor="pay-amount">Amount</Label>
               <Input id="pay-amount" type="number" step="0.01" {...register("amount")} />
               {errors.amount && <p className="text-xs text-rose-500">{errors.amount.message}</p>}
             </div>

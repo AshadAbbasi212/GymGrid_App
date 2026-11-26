@@ -6,6 +6,7 @@ from reportlab.lib.units import inch
 from reportlab.pdfgen import canvas
 
 from app.models.payment import Payment
+from app.services.serializers import format_money
 
 
 def generate_payment_receipt_pdf(payment: Payment) -> bytes:
@@ -56,6 +57,7 @@ def generate_payment_receipt_pdf(payment: Payment) -> bytes:
         else "Membership Fee"
     )
 
+    currency = payment.gym.currency if payment.gym else "USD"
     rows = [
         ("Member Name", member_name),
         ("Member Email", member_email or "N/A"),
@@ -64,7 +66,7 @@ def generate_payment_receipt_pdf(payment: Payment) -> bytes:
         ("Due Date", payment.due_date.isoformat() if payment.due_date else "N/A"),
         ("Payment Method", payment.payment_method.value.upper()),
         ("Payment Status", payment.status.value.upper()),
-        ("Amount", f"${payment.amount:.2f}"),
+        ("Amount", format_money(payment.amount, currency)),
     ]
     if payment.notes:
         rows.append(("Notes", payment.notes))

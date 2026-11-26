@@ -16,10 +16,11 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/app-shell";
+import { MemberCombobox } from "@/components/member-combobox";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -40,7 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { LockerRead, MemberRead, PaginatedResponse } from "@/lib/types";
+import type { LockerRead, PaginatedResponse } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 
@@ -86,14 +86,6 @@ export default function GymLockersPage() {
       }),
   });
 
-  const membersQuery = useQuery({
-    queryKey: ["gym-members-for-lockers"],
-    queryFn: () =>
-      apiRequest<PaginatedResponse<MemberRead>>("/members", {
-        params: { page: 1, page_size: 100 },
-      }),
-  });
-
   const lockerForm = useForm<LockerValues>({
     resolver: zodResolver(lockerSchema),
     defaultValues: { locker_number: "" },
@@ -103,6 +95,7 @@ export default function GymLockersPage() {
     resolver: zodResolver(assignSchema),
     defaultValues: { member_id: "" },
   });
+  const selectedAssignMemberId = useWatch({ control: assignForm.control, name: "member_id" });
 
   const saveLockerMutation = useMutation({
     mutationFn: (values: LockerValues) =>
@@ -170,7 +163,6 @@ export default function GymLockersPage() {
     },
   });
 
-  const unassignedMembers = (membersQuery.data?.items ?? []).filter((m) => !m.locker_id);
   const lockers = lockersQuery.data?.items ?? [];
 
   return (
@@ -567,15 +559,14 @@ export default function GymLockersPage() {
           className="space-y-4"
         >
           <div className="space-y-1.5">
-            <Label htmlFor="assign-locker-member">Select Member (without locker)</Label>
-            <Select id="assign-locker-member" {...assignForm.register("member_id")}>
-              <option value="">Choose member...</option>
-              {unassignedMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.full_name} ({m.email})
-                </option>
-              ))}
-            </Select>
+            <Label htmlFor="assign-locker-member">Search Member</Label>
+            <MemberCombobox
+              id="assign-locker-member"
+              ariaLabel="Search member to assign locker"
+              placeholder="Search member by name, email, or username..."
+              value={selectedAssignMemberId}
+              onChange={(id) => assignForm.setValue("member_id", id, { shouldValidate: true })}
+            />
             {assignForm.formState.errors.member_id && (
               <p className="text-xs text-rose-500">
                 {assignForm.formState.errors.member_id.message}

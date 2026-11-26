@@ -150,7 +150,7 @@ export default function ChangePlanPage() {
                   <option value="">Select a plan</option>
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} — {formatCurrency(p.price)} ({p.duration_in_days} days)
+                      {p.name} — {formatCurrency(p.price, p.gym_currency)} ({p.duration_in_days} days)
                     </option>
                   ))}
                 </Select>
@@ -196,7 +196,7 @@ export default function ChangePlanPage() {
                         </Badge>
                       </div>
                       <p className="mt-2 text-lg font-extrabold tabular-nums">
-                        {formatCurrency(plan.price)}
+                        {formatCurrency(plan.price, plan.gym_currency)}
                       </p>
                     </button>
                   );
@@ -211,7 +211,8 @@ export default function ChangePlanPage() {
                   <span>{selectedPlan.name}</span>
                 </div>
                 <p className="text-muted-foreground">
-                  {selectedPlan.duration_in_days} days • {formatCurrency(selectedPlan.price)}
+                  {selectedPlan.duration_in_days} days •{" "}
+                  {formatCurrency(selectedPlan.price, selectedPlan.gym_currency)}
                 </p>
                 {selectedPlan.description && (
                   <p className="text-xs text-muted-foreground">{selectedPlan.description}</p>

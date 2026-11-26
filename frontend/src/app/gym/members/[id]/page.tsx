@@ -263,7 +263,7 @@ export default function MemberDetailPage() {
                     <span className="text-muted-foreground text-xs">Plan Price</span>
                     <p className="font-display font-bold text-lg tabular-nums">
                       {member.membership_plan_price
-                        ? formatCurrency(member.membership_plan_price)
+                        ? formatCurrency(member.membership_plan_price, member.gym_currency)
                         : "—"}
                     </p>
                   </div>
@@ -360,7 +360,7 @@ export default function MemberDetailPage() {
                       <TableRow key={payment.id}>
                         <TableCell className="text-sm">{formatDate(payment.payment_date)}</TableCell>
                         <TableCell className="font-semibold tabular-nums">
-                          {formatCurrency(payment.amount)}
+                          {formatCurrency(payment.amount, payment.gym_currency)}
                         </TableCell>
                         <TableCell>
                           <span className="inline-flex items-center gap-1.5 capitalize text-sm">

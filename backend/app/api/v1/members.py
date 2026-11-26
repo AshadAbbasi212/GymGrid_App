@@ -13,8 +13,9 @@ from app.core.dependencies import (
 from app.core.errors import AppException
 from app.core.security import hash_password
 from app.db.session import get_db
-from app.models.enums import UserRole
+from app.models.enums import PaymentStatus, UserRole
 from app.models.gym import Gym
+from app.models.locker import Locker
 from app.models.membership import Member
 from app.models.payment import Payment
 from app.models.user import User
@@ -68,9 +69,9 @@ def list_members(
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     plan_id: int | None = Query(default=None),
-    member_status: Literal["active", "inactive", "expired", "expiring_soon"] | None = Query(
-        default=None, alias="status"
-    ),
+    member_status: Literal[
+        "active", "inactive", "pending_activation", "expired", "expiring_soon"
+    ] | None = Query(default=None, alias="status"),
     is_active: bool | None = Query(default=None),
     search: str | None = Query(default=None),
     sort_by: Literal["created_at", "start_date", "end_date", "name"] = Query(
@@ -109,6 +110,11 @@ def list_members(
         )
     elif member_status == "inactive":
         stmt = stmt.where(Member.is_active.is_(False))
+    elif member_status == "pending_activation":
+        stmt = stmt.where(
+            Member.is_active.is_(False),
+            Member.payments.any(Payment.status == PaymentStatus.PENDING),
+        )
     elif member_status == "expired":
         stmt = stmt.where(Member.end_date.is_not(None), Member.end_date < today)
     elif member_status == "expiring_soon":
@@ -175,6 +181,26 @@ def create_member(
     if payload.membership_plan_id is not None:
         plan = validate_plan_belongs_to_gym(db, payload.membership_plan_id, target_gym_id)
 
+    locker = None
+    if payload.locker_id is not None:
+        locker = db.get(Locker, payload.locker_id)
+        if locker is None:
+            raise AppException(
+                status.HTTP_404_NOT_FOUND, "Locker not found.", code="locker_not_found"
+            )
+        if locker.gym_id != target_gym_id:
+            raise AppException(
+                status.HTTP_400_BAD_REQUEST,
+                "Selected locker belongs to a different gym.",
+                code="cross_gym_assignment",
+            )
+        if not locker.is_available or locker.assigned_member_id is not None:
+            raise AppException(
+                status.HTTP_409_CONFLICT,
+                "Selected locker is already assigned to another member.",
+                code="locker_unavailable",
+            )
+
     user = User(
         username=username,
         email=email,
@@ -213,6 +239,11 @@ def create_member(
             notes=f"Initial enrollment: {plan.name}",
         )
 
+    if locker is not None:
+        locker.assigned_member_id = member.id
+        locker.is_available = False
+        db.add(locker)
+
     record_audit_log(
         db,
         actor=current_user,
@@ -221,7 +252,11 @@ def create_member(
         entity_id=member.id,
         action="create",
         summary=f"Created member {user.full_name}",
-        changes={"plan_id": plan.id if plan else None, "is_active": member.is_active},
+        changes={
+            "plan_id": plan.id if plan else None,
+            "locker_id": locker.id if locker else None,
+            "is_active": member.is_active,
+        },
     )
     db.commit()
     reloaded = _load_member_or_404(db, member.id)
@@ -392,6 +427,7 @@ def delete_member(
 ) -> MessageResponse:
     member = _load_member_or_404(db, member_id)
     assert_gym_access(current_user, db, member.gym_id)
+    user = member.user
     unassign_member_locker(db, member.id)
     record_audit_log(
         db,
@@ -400,9 +436,10 @@ def delete_member(
         entity_type="member",
         entity_id=member.id,
         action="delete",
-        summary=f"Deleted member {member.user.full_name}",
+        summary=f"Deleted member {user.full_name}",
     )
     db.delete(member)
+    db.delete(user)
     db.commit()
     return MessageResponse(message="Member membership deleted successfully.")
 

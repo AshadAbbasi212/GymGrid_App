@@ -33,7 +33,13 @@ import { formatCurrency } from "@/lib/utils";
 
 type MonthlyReportRow = NonNullable<MonthlyReportRead["months"]>[number];
 
-function RevenueChart({ rows }: { rows: MonthlyReportRow[] }) {
+function RevenueChart({
+  rows,
+  currency = "USD",
+}: {
+  rows: MonthlyReportRow[];
+  currency?: string;
+}) {
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
 
   if (rows.length === 0) {
@@ -89,17 +95,6 @@ function RevenueChart({ rows }: { rows: MonthlyReportRow[] }) {
           role="img"
           aria-label="Monthly Revenue vs Pending Dues Bar Chart"
         >
-          <defs>
-            <linearGradient id="paidBarGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6366f1" />
-              <stop offset="100%" stopColor="#4f46e5" />
-            </linearGradient>
-            <linearGradient id="pendingBarGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fbbf24" />
-              <stop offset="100%" stopColor="#f59e0b" />
-            </linearGradient>
-          </defs>
-
           {ticks.map((t) => {
             const y = padTop + chartH - chartH * t;
             const labelVal = Math.round(maxValue * t);
@@ -160,7 +155,7 @@ function RevenueChart({ rows }: { rows: MonthlyReportRow[] }) {
                   className="fill-foreground dark:fill-[#d9f99d]"
                   opacity={isHovered || !hoveredMonth ? 1 : 0.65}
                 >
-                  <title>{`${d.month} Paid: ${formatCurrency(d.paid)}`}</title>
+                  <title>{`${d.month} Paid: ${formatCurrency(d.paid, currency)}`}</title>
                 </rect>
                 <rect
                   x={cx + 2}
@@ -168,10 +163,10 @@ function RevenueChart({ rows }: { rows: MonthlyReportRow[] }) {
                   width={barW}
                   height={pendingH}
                   rx={4}
-                  fill="url(#pendingBarGrad)"
+                  className="fill-amber-500"
                   opacity={isHovered || !hoveredMonth ? 0.95 : 0.6}
                 >
-                  <title>{`${d.month} Pending: ${formatCurrency(d.pending)}`}</title>
+                  <title>{`${d.month} Pending: ${formatCurrency(d.pending, currency)}`}</title>
                 </rect>
                 <text
                   x={cx}
@@ -234,14 +229,14 @@ export default function GymReportsPage() {
       <MetricStrip>
         <StatCard
           label="Total Paid Revenue"
-          value={report ? formatCurrency(report.total_revenue) : "—"}
+          value={report ? formatCurrency(report.total_revenue, report.currency) : "—"}
           subtext={`Rolling ${months}-month ledger`}
           icon={<DollarSign className="h-4 w-4" />}
           accent="indigo"
         />
         <StatCard
           label="Pending Dues"
-          value={report ? formatCurrency(report.total_pending) : "—"}
+          value={report ? formatCurrency(report.total_pending, report.currency) : "—"}
           subtext="Open unpaid receivables"
           icon={<Clock className="h-4 w-4" />}
           accent="rose"
@@ -292,7 +287,7 @@ export default function GymReportsPage() {
             <Skeleton className="h-56 w-full rounded-xl" />
           ) : report && report.months.length > 0 ? (
             <>
-              <RevenueChart rows={report.months} />
+              <RevenueChart rows={report.months} currency={report.currency} />
               <div className="rounded-xl border border-border overflow-hidden">
                 <Table>
                   <TableHeader>
@@ -310,10 +305,10 @@ export default function GymReportsPage() {
                       <TableRow key={row.month}>
                         <TableCell className="font-mono font-medium">{row.month}</TableCell>
                         <TableCell className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                          {formatCurrency(row.revenue_paid)}
+                          {formatCurrency(row.revenue_paid, report.currency)}
                         </TableCell>
                         <TableCell className="tabular-nums text-muted-foreground">
-                          {formatCurrency(row.pending_amount)}
+                          {formatCurrency(row.pending_amount, report.currency)}
                         </TableCell>
                         <TableCell className="tabular-nums">{row.payments_count}</TableCell>
                         <TableCell className="tabular-nums">{row.new_members}</TableCell>
@@ -375,7 +370,9 @@ export default function GymReportsPage() {
                   return (
                     <TableRow key={p.plan_id}>
                       <TableCell className="font-semibold">{p.plan_name}</TableCell>
-                      <TableCell className="tabular-nums">{formatCurrency(p.price)}</TableCell>
+                      <TableCell className="tabular-nums">
+                        {formatCurrency(p.price, report.currency)}
+                      </TableCell>
                       <TableCell className="w-56">
                         <div className="flex items-center gap-2.5">
                           <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">

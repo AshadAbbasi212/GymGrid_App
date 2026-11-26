@@ -125,6 +125,7 @@ def list_overdue_fees(
                 member_id=member.id,
                 gym_id=member.gym_id,
                 gym_name=member.gym.name,
+                gym_currency=member.gym.currency,
                 member_name=member.user.full_name,
                 member_email=member.user.email,
                 phone=member.user.phone,
@@ -243,10 +244,10 @@ def create_payment(
         status=payload.status,
         notes=payload.notes.strip() if payload.notes else None,
     )
-    sync_member_status_for_payment(member, payload.status)
     db.add(payment)
-    db.add(member)
     db.flush()
+    sync_member_status_for_payment(db, member, payment)
+    db.add(member)
     record_audit_log(
         db,
         actor=current_user,
@@ -308,7 +309,7 @@ def update_payment(
     if payload.status is not None:
         changes["status"] = f"{payment.status.value} -> {payload.status.value}"
         payment.status = payload.status
-        sync_member_status_for_payment(payment.member, payload.status)
+        sync_member_status_for_payment(db, payment.member, payment)
         db.add(payment.member)
 
     db.add(payment)
