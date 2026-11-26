@@ -5,6 +5,7 @@ import {
   Activity,
   AlertTriangle,
   Calendar,
+  Camera,
   CheckCircle2,
   ClipboardCheck,
   LogIn,
@@ -14,11 +15,13 @@ import {
   UserCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { MemberCombobox } from "@/components/member-combobox";
 import { parseMemberPassCode } from "@/components/member-qr-code";
+import { QrCameraScanner } from "@/components/qr-camera-scanner";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,8 +55,9 @@ const STATUS_TABS: { label: string; value: string }[] = [
   { label: "Checked Out", value: "checked_out" },
 ];
 
-export default function GymAttendancePage() {
+function GymAttendanceContent() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -61,7 +65,8 @@ export default function GymAttendancePage() {
   const [page, setPage] = useState(1);
   const [checkInMemberId, setCheckInMemberId] = useState("");
   const [selectedMember, setSelectedMember] = useState<MemberRead | null>(null);
-  const [passCode, setPassCode] = useState("");
+  const [passCode, setPassCode] = useState(() => searchParams.get("scan") ?? "");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [notes, setNotes] = useState("");
 
   const summaryQuery = useQuery({
@@ -128,14 +133,28 @@ export default function GymAttendancePage() {
     },
   });
 
-  const handlePassCodeCheckIn = () => {
-    const parsed = parseMemberPassCode(passCode);
+  const handlePassCodeCheckIn = (rawCode?: string) => {
+    const parsed = parseMemberPassCode(rawCode ?? passCode);
     if (!parsed) {
-      toast.error("Enter a valid pass code (e.g. GYMGRID:MEMBER:3:1) or member ID.");
+      toast.error("Enter or scan a valid GymGrid pass QR code or member ID.");
       return;
     }
     checkInMutation.mutate(parsed.memberId);
   };
+
+  const handleCameraScan = useCallback(
+    (decodedText: string) => {
+      setCameraOpen(false);
+      const parsed = parseMemberPassCode(decodedText);
+      if (!parsed) {
+        toast.error("Unrecognized QR code. Expected a GymGrid member pass.");
+        return;
+      }
+      setPassCode(decodedText);
+      checkInMutation.mutate(parsed.memberId);
+    },
+    [checkInMutation]
+  );
 
   const summary = summaryQuery.data;
   const records = attendanceQuery.data?.items ?? [];
@@ -272,9 +291,18 @@ export default function GymAttendancePage() {
               type="button"
               variant="outline"
               disabled={!passCode.trim() || checkInMutation.isPending}
-              onClick={handlePassCodeCheckIn}
+              onClick={() => handlePassCodeCheckIn()}
             >
               Quick Scan Check-In
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={checkInMutation.isPending}
+              onClick={() => setCameraOpen(true)}
+            >
+              <Camera className="h-4 w-4" />
+              Scan with Camera
             </Button>
           </div>
         </CardContent>
@@ -433,6 +461,28 @@ export default function GymAttendancePage() {
           )}
         </CardContent>
       </Card>
+
+      {cameraOpen && (
+        <QrCameraScanner
+          open={cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onScan={handleCameraScan}
+        />
+      )}
     </AppShell>
+  );
+}
+
+export default function GymAttendancePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+          Loading attendance workspace...
+        </div>
+      }
+    >
+      <GymAttendanceContent />
+    </Suspense>
   );
 }

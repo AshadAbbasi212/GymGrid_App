@@ -71,7 +71,7 @@ Designed for studio owners and front-desk operators, strictly scoped to their as
   - **Member Detail Workspace (`/gym/members/[id]`)**: Edit member profile and term dates, assign or renew plans with automatic payment creation, activate or deactivate access, view member billing history with PDF receipts, and cleanly delete members (automatically releasing assigned lockers and removing user credentials).
 - **Daily Attendance & Floor Check-In (`/gym/attendance`)**:
   - **Full-Day Facility Counters**: Live SQL totals for **Visits Today**, **Currently On Floor**, and **Completed Sessions**.
-  - **Async Searchable Check-In & QR Pass Scan**: Search active members on demand (no dropdown limit) or paste/scan a member's QR pass code (`GYMGRID:MEMBER:<id>:<gym_id>`) or numeric ID for instant check-in.
+  - **Async Searchable Check-In & Camera/QR Pass Scan**: Search active members on demand (no dropdown limit), scan passes live using a laptop webcam or mobile phone camera (**Scan with Camera**), or use a USB QR scanner / pass link (`?scan=...`) for instant check-in.
   - **Reception Check-In Warnings**: Automatically alerts staff before and during check-in when a member's plan expires within 7 days or has an unpaid/overdue balance, and records an in-app notification for both Member and Admin.
   - **Check-Out & Visit History**: One-click check-out with date, floor status tabs (`All Visits`, `On Floor`, `Checked Out`), and search.
 - **Locker Inventory (`/gym/lockers`)**:
@@ -105,7 +105,7 @@ Designed for gym members managing their own membership.
   - Newly registered members browse active participating gyms, compare plans and pricing, select a payment method, enter contact details, and complete registration.
 - **Member Dashboard (`/member`)**:
   - **Live Reminder Banner & Header Bell**: Displays active alerts when membership is pending activation, expiring within 7 days, or overdue, with unread notification dismissal and quick renewal link.
-  - **Digital Membership Pass & QR Code**: Live pass showing gym name, active plan, status badge (`Active`, `Expired`, `Pending Activation`), term progress bar, days remaining, and a scannable QR code (`GYMGRID:MEMBER:<id>:<gym_id>`) for front-desk check-in.
+  - **Digital Membership Pass & QR Code**: Live pass showing gym name, active plan, status badge (`Active`, `Expired`, `Pending Activation`), term progress bar, days remaining, and a scannable QR code (`GYMGRID:MEMBER:<id>:<gym_id>`) compatible with mobile cameras, laptop webcams, and front-desk scanners.
   - **Contact Profile, Assigned Locker, Payment History & Recent Visits**: Quick phone/address updates, locker display, personal billing ledger with PDF receipt downloads, and recent floor check-in/check-out records.
 - **Update / Renew / Transfer Plan (`/member/change-plan`)**:
   - Renew or switch plans within the current gym (keeping unexpired active access intact) or transfer to another participating GymGrid facility (automatically releasing any previous locker).
