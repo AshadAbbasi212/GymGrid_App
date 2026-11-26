@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   ClipboardCheck,
@@ -12,6 +13,7 @@ import {
   Search,
   UserCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -35,7 +37,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { AttendanceRead, AttendanceSummaryRead, PaginatedResponse } from "@/lib/types";
+import type {
+  AttendanceRead,
+  AttendanceSummaryRead,
+  MemberRead,
+  PaginatedResponse,
+} from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +60,7 @@ export default function GymAttendancePage() {
   const debouncedSearch = useDebouncedValue(search, 250);
   const [page, setPage] = useState(1);
   const [checkInMemberId, setCheckInMemberId] = useState("");
+  const [selectedMember, setSelectedMember] = useState<MemberRead | null>(null);
   const [passCode, setPassCode] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -90,10 +98,17 @@ export default function GymAttendancePage() {
     onSuccess: (rec) => {
       void queryClient.invalidateQueries({ queryKey: ["gym-attendance"] });
       void queryClient.invalidateQueries({ queryKey: ["gym-attendance-summary"] });
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
       setCheckInMemberId("");
+      setSelectedMember(null);
       setPassCode("");
       setNotes("");
       toast.success(`${rec.member_name} checked in.`);
+      if (rec.warnings && rec.warnings.length > 0) {
+        toast.warning(`Front-Desk Notice (${rec.member_name}): ${rec.warnings.join(" ")}`, {
+          duration: 8000,
+        });
+      }
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : "Failed to check in member");
@@ -124,6 +139,27 @@ export default function GymAttendancePage() {
 
   const summary = summaryQuery.data;
   const records = attendanceQuery.data?.items ?? [];
+
+  const preCheckInWarnings: string[] = [];
+  if (selectedMember) {
+    if (
+      selectedMember.days_remaining !== null &&
+      selectedMember.days_remaining !== undefined &&
+      selectedMember.days_remaining <= 7 &&
+      !selectedMember.is_expired
+    ) {
+      preCheckInWarnings.push(`Plan expires in ${selectedMember.days_remaining} day(s).`);
+    }
+    if (
+      selectedMember.latest_payment_status === "pending" ||
+      selectedMember.latest_payment_status === "failed" ||
+      selectedMember.is_overdue
+    ) {
+      preCheckInWarnings.push(
+        `Billing status: ${selectedMember.latest_payment_status ?? "overdue"}.`
+      );
+    }
+  }
 
   return (
     <AppShell
@@ -174,7 +210,10 @@ export default function GymAttendancePage() {
               placeholder="Search active member by name or email..."
               statusFilter="active"
               value={checkInMemberId}
-              onChange={(id) => setCheckInMemberId(id)}
+              onChange={(id, member) => {
+                setCheckInMemberId(id);
+                setSelectedMember(member ?? null);
+              }}
               className="sm:w-80"
             />
             <Input
@@ -194,6 +233,23 @@ export default function GymAttendancePage() {
               {checkInMutation.isPending ? "Checking In..." : "Check In Member"}
             </Button>
           </div>
+          {selectedMember && preCheckInWarnings.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs">
+              <div className="flex items-center gap-2 text-amber-800 dark:text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  <strong>Reception Alert ({selectedMember.full_name}):</strong>{" "}
+                  {preCheckInWarnings.join(" ")}
+                </span>
+              </div>
+              <Link
+                href={`/gym/members/${selectedMember.id}`}
+                className="font-semibold underline underline-offset-4 text-foreground shrink-0"
+              >
+                Review Account &rarr;
+              </Link>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-t border-border/60 pt-3">
             <div className="relative flex-1 sm:max-w-sm">
               <QrCode className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />

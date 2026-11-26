@@ -257,3 +257,70 @@ def test_forgot_and_reset_password_and_rate_limiter(
     except Exception as exc:
         assert getattr(exc, "status_code", None) == 429
     limiter.clear()
+
+
+def test_in_app_notifications_for_both_member_and_admin_and_checkin_warnings(
+    client: TestClient, db_session: Session, seeded_env: dict
+) -> None:
+    admin1_headers = login_and_get_headers(client, "admin1", seeded_env["password"])
+    member1 = seeded_env["member1"]
+    member1_headers = login_and_get_headers(client, "member1", seeded_env["password"])
+
+    # Set member1 to expire in 3 days so check-in emits reception warning + logs reminder
+    member1.end_date = today_utc() + timedelta(days=3)
+    db_session.add(member1)
+    db_session.commit()
+
+    ci = client.post(
+        "/api/v1/attendance/check-in",
+        headers=admin1_headers,
+        json={"member_id": member1.id},
+    )
+    assert ci.status_code == 201
+    warnings = ci.json()["warnings"]
+    assert any("expires in 3 day(s)" in w for w in warnings)
+
+    # Both member and gym admin receive the unread notification independently
+    m_notifs = client.get("/api/v1/member/me/notifications", headers=member1_headers)
+    assert m_notifs.status_code == 200
+    assert m_notifs.json()["unread_count"] == 1
+
+    a_notifs = client.get("/api/v1/reminders/notifications", headers=admin1_headers)
+    assert a_notifs.status_code == 200
+    assert a_notifs.json()["unread_count"] == 1
+
+    # Member marking notification read leaves admin's unread state intact
+    notif_id = m_notifs.json()["items"][0]["id"]
+    assert (
+        client.post(
+            "/api/v1/member/me/notifications/read",
+            headers=member1_headers,
+            json={"notification_id": notif_id},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get("/api/v1/member/me/notifications", headers=member1_headers).json()[
+            "unread_count"
+        ]
+        == 0
+    )
+    assert (
+        client.get("/api/v1/reminders/notifications", headers=admin1_headers).json()[
+            "unread_count"
+        ]
+        == 1
+    )
+
+    # Admin marking all read clears admin unread counter
+    assert (
+        client.post("/api/v1/reminders/notifications/read", headers=admin1_headers).status_code
+        == 200
+    )
+    assert (
+        client.get("/api/v1/reminders/notifications", headers=admin1_headers).json()[
+            "unread_count"
+        ]
+        == 0
+    )
+

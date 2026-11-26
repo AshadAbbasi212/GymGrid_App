@@ -720,6 +720,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/member/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Notifications */
+        get: operations["get_my_notifications_api_v1_member_me_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/member/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark My Notifications Read */
+        post: operations["mark_my_notifications_read_api_v1_member_me_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance/summary": {
         parameters: {
             query?: never;
@@ -833,6 +867,40 @@ export interface paths {
         put?: never;
         /** Trigger Reminders Now */
         post: operations["trigger_reminders_now_api_v1_reminders_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Admin Notifications */
+        get: operations["get_admin_notifications_api_v1_reminders_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Admin Notifications Read */
+        post: operations["mark_admin_notifications_read_api_v1_reminders_notifications_read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -953,6 +1021,8 @@ export interface components {
             check_out_at?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Warnings */
+            warnings?: string[];
         };
         /** AttendanceSummaryRead */
         AttendanceSummaryRead: {
@@ -1291,6 +1361,40 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InAppNotificationRead */
+        InAppNotificationRead: {
+            /** Id */
+            id: number;
+            reminder_type: components["schemas"]["ReminderType"];
+            /** Member Id */
+            member_id: number;
+            /** Member Name */
+            member_name: string;
+            /** Gym Id */
+            gym_id: number;
+            /** Gym Name */
+            gym_name: string;
+            /** Title */
+            title: string;
+            /** Message */
+            message: string;
+            /** Is Read */
+            is_read: boolean;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /** Action Href */
+            action_href: string;
+        };
+        /** InAppNotificationsResponse */
+        InAppNotificationsResponse: {
+            /** Unread Count */
+            unread_count: number;
+            /** Items */
+            items: components["schemas"]["InAppNotificationRead"][];
         };
         /** LockerAssignRequest */
         LockerAssignRequest: {
@@ -1713,6 +1817,11 @@ export interface components {
             /** Attendance Check Ins */
             attendance_check_ins: number;
         };
+        /** NotificationMarkReadRequest */
+        NotificationMarkReadRequest: {
+            /** Notification Id */
+            notification_id?: number | null;
+        };
         /** OverdueFeeRead */
         OverdueFeeRead: {
             /** Member Id */
@@ -2079,6 +2188,16 @@ export interface components {
             subject: string;
             /** Message */
             message: string;
+            /**
+             * Is Read By Member
+             * @default false
+             */
+            is_read_by_member: boolean;
+            /**
+             * Is Read By Admin
+             * @default false
+             */
+            is_read_by_admin: boolean;
             /**
              * Sent At
              * Format: date-time
@@ -4023,6 +4142,70 @@ export interface operations {
             };
         };
     };
+    get_my_notifications_api_v1_member_me_notifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InAppNotificationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_my_notifications_read_api_v1_member_me_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NotificationMarkReadRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_attendance_summary_api_v1_attendance_summary_get: {
         parameters: {
             query?: {
@@ -4241,6 +4424,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReminderRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_notifications_api_v1_reminders_notifications_get: {
+        parameters: {
+            query?: {
+                gym_id?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InAppNotificationsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_admin_notifications_read_api_v1_reminders_notifications_read_post: {
+        parameters: {
+            query?: {
+                gym_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NotificationMarkReadRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Validation Error */

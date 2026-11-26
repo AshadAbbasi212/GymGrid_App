@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { NotificationBell } from "@/components/notification-bell";
 import { useAuth } from "@/components/providers";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui/avatar";
@@ -300,6 +301,7 @@ export function AppShell({
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
             {actions}
+            <NotificationBell />
             <ThemeToggle />
           </div>
         </header>

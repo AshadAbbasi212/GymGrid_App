@@ -25,12 +25,19 @@ from app.schemas.operations import (
 )
 from app.services.audit_service import record_audit_log
 from app.services.pagination import paginate_scalars
+from app.services.reminder_service import (
+    ensure_reminder_logged_if_needed,
+    get_member_checkin_warnings,
+)
 from app.services.serializers import compute_expiry_info, today_utc
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
 
-def _serialize_attendance(rec: AttendanceRecord) -> AttendanceRead:
+def _serialize_attendance(
+    rec: AttendanceRecord,
+    warnings: list[str] | None = None,
+) -> AttendanceRead:
     return AttendanceRead(
         id=rec.id,
         member_id=rec.member_id,
@@ -42,6 +49,7 @@ def _serialize_attendance(rec: AttendanceRecord) -> AttendanceRead:
         check_in_at=rec.check_in_at,
         check_out_at=rec.check_out_at,
         notes=rec.notes,
+        warnings=warnings or [],
     )
 
 
@@ -156,7 +164,12 @@ def check_in_member(
 ) -> AttendanceRead:
     member = db.scalar(
         select(Member)
-        .options(selectinload(Member.membership_plan), selectinload(Member.user))
+        .options(
+            selectinload(Member.membership_plan),
+            selectinload(Member.user),
+            selectinload(Member.gym),
+            selectinload(Member.payments),
+        )
         .where(Member.id == payload.member_id)
     )
     if member is None:
@@ -186,6 +199,10 @@ def check_in_member(
             code="already_checked_in",
         )
 
+    warnings = get_member_checkin_warnings(db, member, reference_date=today)
+    if warnings:
+        ensure_reminder_logged_if_needed(db, member, reference_date=today)
+
     record = AttendanceRecord(
         member_id=member.id,
         gym_id=member.gym_id,
@@ -205,7 +222,7 @@ def check_in_member(
         summary=f"Checked in {member.user.full_name}",
     )
     db.commit()
-    return _serialize_attendance(_load_attendance_or_404(db, record.id))
+    return _serialize_attendance(_load_attendance_or_404(db, record.id), warnings=warnings)
 
 
 @router.post("/check-out", response_model=AttendanceRead)

@@ -3381,6 +3381,109 @@
         }
       }
     },
+    "/api/v1/member/me/notifications": {
+      "get": {
+        "tags": [
+          "Member Portal"
+        ],
+        "summary": "Get My Notifications",
+        "operationId": "get_my_notifications_api_v1_member_me_notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InAppNotificationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/member/me/notifications/read": {
+      "post": {
+        "tags": [
+          "Member Portal"
+        ],
+        "summary": "Mark My Notifications Read",
+        "operationId": "mark_my_notifications_read_api_v1_member_me_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NotificationMarkReadRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/attendance/summary": {
       "get": {
         "tags": [
@@ -3884,6 +3987,143 @@
         }
       }
     },
+    "/api/v1/reminders/notifications": {
+      "get": {
+        "tags": [
+          "Reminders"
+        ],
+        "summary": "Get Admin Notifications",
+        "operationId": "get_admin_notifications_api_v1_reminders_notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gym_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gym Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InAppNotificationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reminders/notifications/read": {
+      "post": {
+        "tags": [
+          "Reminders"
+        ],
+        "summary": "Mark Admin Notifications Read",
+        "operationId": "mark_admin_notifications_read_api_v1_reminders_notifications_read_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gym_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gym Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NotificationMarkReadRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/monthly": {
       "get": {
         "tags": [
@@ -4313,6 +4553,13 @@
               }
             ],
             "title": "Notes"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
           }
         },
         "type": "object",
@@ -5177,6 +5424,90 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InAppNotificationRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reminder_type": {
+            "$ref": "#/components/schemas/ReminderType"
+          },
+          "member_id": {
+            "type": "integer",
+            "title": "Member Id"
+          },
+          "member_name": {
+            "type": "string",
+            "title": "Member Name"
+          },
+          "gym_id": {
+            "type": "integer",
+            "title": "Gym Id"
+          },
+          "gym_name": {
+            "type": "string",
+            "title": "Gym Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "is_read": {
+            "type": "boolean",
+            "title": "Is Read"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent At"
+          },
+          "action_href": {
+            "type": "string",
+            "title": "Action Href"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reminder_type",
+          "member_id",
+          "member_name",
+          "gym_id",
+          "gym_name",
+          "title",
+          "message",
+          "is_read",
+          "sent_at",
+          "action_href"
+        ],
+        "title": "InAppNotificationRead"
+      },
+      "InAppNotificationsResponse": {
+        "properties": {
+          "unread_count": {
+            "type": "integer",
+            "title": "Unread Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InAppNotificationRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unread_count",
+          "items"
+        ],
+        "title": "InAppNotificationsResponse"
       },
       "LockerAssignRequest": {
         "properties": {
@@ -6493,6 +6824,23 @@
         ],
         "title": "MonthlyReportRow"
       },
+      "NotificationMarkReadRequest": {
+        "properties": {
+          "notification_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Id"
+          }
+        },
+        "type": "object",
+        "title": "NotificationMarkReadRequest"
+      },
       "OverdueFeeRead": {
         "properties": {
           "member_id": {
@@ -7520,6 +7868,16 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "is_read_by_member": {
+            "type": "boolean",
+            "title": "Is Read By Member",
+            "default": false
+          },
+          "is_read_by_admin": {
+            "type": "boolean",
+            "title": "Is Read By Admin",
+            "default": false
           },
           "sent_at": {
             "type": "string",

@@ -36,6 +36,7 @@ class AttendanceRead(BaseModel):
     check_in_at: datetime
     check_out_at: datetime | None = None
     notes: str | None = None
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ReminderLogRead(BaseModel):
@@ -49,7 +50,32 @@ class ReminderLogRead(BaseModel):
     recipient_email: str
     subject: str
     message: str
+    is_read_by_member: bool = False
+    is_read_by_admin: bool = False
     sent_at: datetime
+
+
+class InAppNotificationRead(BaseModel):
+    id: int
+    reminder_type: ReminderType
+    member_id: int
+    member_name: str
+    gym_id: int
+    gym_name: str
+    title: str
+    message: str
+    is_read: bool
+    sent_at: datetime
+    action_href: str
+
+
+class InAppNotificationsResponse(BaseModel):
+    unread_count: int
+    items: list[InAppNotificationRead]
+
+
+class NotificationMarkReadRequest(BaseModel):
+    notification_id: int | None = None
 
 
 class ReminderRunSummary(BaseModel):

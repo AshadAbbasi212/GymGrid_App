@@ -3,9 +3,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Building2,
   Calendar,
   CalendarCheck,
+  Clock,
   CreditCard,
   FileDown,
   KeyRound,
@@ -39,6 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
   AttendanceRead,
+  InAppNotificationsResponse,
   MemberSelfProfileRead,
   PaginatedResponse,
   PaymentRead,
@@ -81,6 +84,27 @@ export default function MemberPortalPage() {
         params: { page: 1, page_size: 5 },
       }),
     enabled: Boolean(profileQuery.data?.member),
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: ["member-my-notifications"],
+    queryFn: () =>
+      apiRequest<InAppNotificationsResponse>("/member/me/notifications", {
+        params: { limit: 10 },
+      }),
+    enabled: Boolean(profileQuery.data?.member),
+  });
+
+  const dismissNotificationMutation = useMutation({
+    mutationFn: (notificationId: number) =>
+      apiRequest("/member/me/notifications/read", {
+        method: "POST",
+        body: JSON.stringify({ notification_id: notificationId }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["member-my-notifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
   });
 
   useEffect(() => {
@@ -126,6 +150,16 @@ export default function MemberPortalPage() {
 
   const profile = profileQuery.data;
   const member = profile?.member;
+  const unreadReminders = (notificationsQuery.data?.items ?? []).filter((n) => !n.is_read);
+  const needsUrgentRenewal = Boolean(
+    member &&
+      (member.is_expired ||
+        member.is_overdue ||
+        !member.is_active ||
+        (member.days_remaining !== null &&
+          member.days_remaining !== undefined &&
+          member.days_remaining <= 7))
+  );
 
   const totalDays = member?.membership_plan_duration_days || 30;
   const remaining = member?.days_remaining ?? 0;
@@ -152,6 +186,59 @@ export default function MemberPortalPage() {
           ))}
         </div>
       ) : (
+        <div className="space-y-6">
+          {(needsUrgentRenewal || unreadReminders.length > 0) && (
+            <Card
+              className={
+                member.is_expired || member.is_overdue
+                  ? "border-rose-500/40 bg-rose-500/10"
+                  : "border-amber-500/40 bg-amber-500/10"
+              }
+            >
+              <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4">
+                <div className="flex items-start gap-3">
+                  {member.is_expired || member.is_overdue ? (
+                    <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  ) : (
+                    <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  )}
+                  <div className="space-y-1 text-sm">
+                    <p className="font-semibold">
+                      {!member.is_active
+                        ? "Membership Pending Activation"
+                        : member.is_expired
+                          ? "Membership Expired"
+                          : member.is_overdue
+                            ? "Unpaid / Overdue Fee Notice"
+                            : `Membership Expires in ${member.days_remaining ?? 0} Day(s)`}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {unreadReminders[0]?.message ??
+                        (!member.is_active
+                          ? "Complete payment at the front desk to activate your membership access."
+                          : "Renew or settle your balance to continue uninterrupted gym access.")}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {unreadReminders[0] && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => dismissNotificationMutation.mutate(unreadReminders[0].id)}
+                      disabled={dismissNotificationMutation.isPending}
+                    >
+                      Dismiss
+                    </Button>
+                  )}
+                  <Link href="/member/change-plan" className={buttonVariants({ size: "sm" })}>
+                    Renew / Change Plan
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Left Column: Digital Pass + Profile + Locker */}
           <div className="space-y-6">
@@ -429,6 +516,7 @@ export default function MemberPortalPage() {
               </CardContent>
             </Card>
           </div>
+        </div>
         </div>
       )}
 

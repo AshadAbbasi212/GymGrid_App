@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -14,7 +14,7 @@ from app.models.membership import Member
 from app.models.operations import AttendanceRecord
 from app.models.payment import Payment
 from app.models.user import User
-from app.schemas.common import PaginatedResponse
+from app.schemas.common import MessageResponse, PaginatedResponse
 from app.schemas.locker import LockerRead
 from app.schemas.member import (
     MemberChangePlanRequest,
@@ -22,7 +22,11 @@ from app.schemas.member import (
     MemberOnboardRequest,
     MemberSelfProfileRead,
 )
-from app.schemas.operations import AttendanceRead
+from app.schemas.operations import (
+    AttendanceRead,
+    InAppNotificationsResponse,
+    NotificationMarkReadRequest,
+)
 from app.schemas.payment import PaymentRead
 from app.services.membership_service import (
     assign_plan_to_member,
@@ -30,6 +34,10 @@ from app.services.membership_service import (
     validate_plan_belongs_to_gym,
 )
 from app.services.pagination import paginate_scalars
+from app.services.reminder_service import (
+    list_in_app_notifications,
+    mark_in_app_notifications_read,
+)
 from app.services.serializers import (
     compute_expiry_info,
     serialize_locker,
@@ -244,3 +252,33 @@ def get_my_attendance(
         page_size=page_size,
         total_pages=total_pages,
     )
+
+
+@router.get("/me/notifications", response_model=InAppNotificationsResponse)
+def get_my_notifications(
+    current_user: Annotated[User, Depends(require_role(UserRole.MEMBER))],
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=20, ge=1, le=50),
+) -> InAppNotificationsResponse:
+    member = db.scalar(select(Member).where(Member.user_id == current_user.id))
+    if member is None:
+        return InAppNotificationsResponse(unread_count=0, items=[])
+    return list_in_app_notifications(db, audience="member", member_id=member.id, limit=limit)
+
+
+@router.post("/me/notifications/read", response_model=MessageResponse)
+def mark_my_notifications_read(
+    current_user: Annotated[User, Depends(require_role(UserRole.MEMBER))],
+    db: Annotated[Session, Depends(get_db)],
+    payload: Annotated[NotificationMarkReadRequest | None, Body()] = None,
+) -> MessageResponse:
+    member = db.scalar(select(Member).where(Member.user_id == current_user.id))
+    if member is None:
+        return MessageResponse(message="No notifications to update.")
+    updated = mark_in_app_notifications_read(
+        db,
+        audience="member",
+        notification_id=payload.notification_id if payload else None,
+        member_id=member.id,
+    )
+    return MessageResponse(message=f"Marked {updated} notification(s) as read.")
