@@ -12,7 +12,26 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
-from app.models.enums import PaymentMethod, PaymentStatus, RequestStatus, UserRole
+from app.models.coaching import (
+    MemberBodyProfile,
+    Trainer,
+    TrainerAvailability,
+    TrainerBooking,
+    WorkoutLog,
+)
+from app.models.commerce import GymExpense, StoreOrder, StoreProduct
+from app.models.enums import (
+    BookingStatus,
+    ExpenseCategory,
+    ExperienceLevel,
+    FitnessGoal,
+    PaymentMethod,
+    PaymentStatus,
+    ProductCategory,
+    RequestStatus,
+    StoreOrderStatus,
+    UserRole,
+)
 from app.models.gym import Gym, GymAdmin, GymRequest
 from app.models.locker import Locker
 from app.models.membership import Member, MembershipPlan
@@ -330,6 +349,299 @@ def seed_database() -> None:
                     status=RequestStatus.PENDING,
                 )
             )
+
+        # 8. Sample Store Products (Supplements, Drinks & Snacks)
+        def ensure_product(
+            gym: Gym,
+            name: str,
+            category: ProductCategory,
+            price: Decimal,
+            stock: int,
+            description: str,
+        ) -> StoreProduct:
+            prod = db.scalar(
+                select(StoreProduct).where(StoreProduct.gym_id == gym.id, StoreProduct.name == name)
+            )
+            if prod is None:
+                prod = StoreProduct(
+                    gym_id=gym.id,
+                    name=name,
+                    category=category,
+                    price=price,
+                    stock_quantity=stock,
+                    description=description,
+                    is_active=True,
+                )
+                db.add(prod)
+                db.flush()
+            return prod
+
+        whey = ensure_product(
+            iron_peak,
+            "Whey Protein Isolate Shake",
+            ProductCategory.SUPPLEMENT,
+            Decimal("4.50"),
+            32,
+            "Cold-filtered chocolate or vanilla post-workout protein shake (30g protein).",
+        )
+        ensure_product(
+            iron_peak,
+            "Creatine Monohydrate Tub (300g)",
+            ProductCategory.SUPPLEMENT,
+            Decimal("29.99"),
+            14,
+            "Micronized pure creatine monohydrate — 60 servings.",
+        )
+        hydro = ensure_product(
+            iron_peak,
+            "Electrolyte Hydration Drink",
+            ProductCategory.DRINK,
+            Decimal("3.25"),
+            48,
+            "Chilled zero-sugar citrus electrolyte recovery drink (500ml).",
+        )
+        ensure_product(
+            iron_peak,
+            "BCAA Sparkling Energy Can",
+            ProductCategory.DRINK,
+            Decimal("3.75"),
+            36,
+            "Sugar-free amino energy drink for pre-workout focus.",
+        )
+        ensure_product(
+            iron_peak,
+            "Almond Crunch Protein Bar",
+            ProductCategory.SNACK,
+            Decimal("3.50"),
+            40,
+            "High-protein dark chocolate almond energy bar (20g protein).",
+        )
+        ensure_product(
+            urban_core,
+            "Pre-Workout Booster Shot",
+            ProductCategory.SUPPLEMENT,
+            Decimal("4.00"),
+            25,
+            "Single-serve nitric oxide & beta-alanine shot.",
+        )
+        ensure_product(
+            urban_core,
+            "Chilled Mineral Water",
+            ProductCategory.DRINK,
+            Decimal("1.50"),
+            60,
+            "750ml spring mineral water bottle.",
+        )
+
+        # 9. Sample Gym Expenses & Store Orders
+        if db.scalar(select(GymExpense.id).limit(1)) is None:
+            db.add_all(
+                [
+                    GymExpense(
+                        gym_id=iron_peak.id,
+                        recorded_by_user_id=admin1_user.id,
+                        title="Monthly Studio Lease",
+                        category=ExpenseCategory.RENT,
+                        amount=Decimal("240.00"),
+                        expense_date=today - timedelta(days=5),
+                        notes="Downtown suite lease installment",
+                    ),
+                    GymExpense(
+                        gym_id=iron_peak.id,
+                        recorded_by_user_id=admin1_user.id,
+                        title="HVAC & Electricity Bill",
+                        category=ExpenseCategory.UTILITIES,
+                        amount=Decimal("68.50"),
+                        expense_date=today - timedelta(days=2),
+                        notes="Monthly climate control & lighting",
+                    ),
+                    GymExpense(
+                        gym_id=iron_peak.id,
+                        recorded_by_user_id=admin1_user.id,
+                        title="Supplement Bar Restock",
+                        category=ExpenseCategory.SUPPLIES,
+                        amount=Decimal("55.00"),
+                        expense_date=today - timedelta(days=1),
+                        notes="Whey shakes and protein bar inventory restock",
+                    ),
+                ]
+            )
+
+        if db.scalar(select(StoreOrder.id).limit(1)) is None:
+            sara = db.scalar(
+                select(Member).join(Member.user).where(User.email == "sara@example.com")
+            )
+            alex = db.scalar(
+                select(Member).join(Member.user).where(User.email == "alex@example.com")
+            )
+            if sara is not None:
+                db.add(
+                    StoreOrder(
+                        gym_id=iron_peak.id,
+                        member_id=sara.id,
+                        product_id=whey.id,
+                        product_name=whey.name,
+                        product_category=whey.category,
+                        quantity=2,
+                        unit_price=whey.price,
+                        total_amount=(whey.price * 2),
+                        payment_method=PaymentMethod.CARD,
+                        status=StoreOrderStatus.PAID,
+                        notes="Post-session counter purchase",
+                    )
+                )
+            if alex is not None:
+                db.add(
+                    StoreOrder(
+                        gym_id=iron_peak.id,
+                        member_id=alex.id,
+                        product_id=hydro.id,
+                        product_name=hydro.name,
+                        product_category=hydro.category,
+                        quantity=1,
+                        unit_price=hydro.price,
+                        total_amount=hydro.price,
+                        payment_method=PaymentMethod.CASH,
+                        status=StoreOrderStatus.PAID,
+                        notes="Cardio session drink",
+                    )
+                )
+
+        # 10. Sample Trainers, Availability, Bookings, Body Profile & Workout Logs
+        marcus_user = get_or_create_user(
+            db,
+            username="coach_marcus",
+            email="marcus@ironpeak.example.com",
+            password="Trainer123!",
+            first_name="Marcus",
+            last_name="Vance",
+            role=UserRole.TRAINER,
+            phone="+1-555-0401",
+            address="420 Summit Ave",
+        )
+        marcus_trainer = db.scalar(select(Trainer).where(Trainer.user_id == marcus_user.id))
+        if marcus_trainer is None:
+            marcus_trainer = Trainer(
+                user_id=marcus_user.id,
+                gym_id=iron_peak.id,
+                specialty="Strength & Hypertrophy",
+                bio="CSCS-certified powerbuilding coach with 7 years of barbell and body recomposition coaching.",
+                hourly_rate=Decimal("45.00"),
+                experience_years=7,
+                is_available_for_booking=True,
+            )
+            db.add(marcus_trainer)
+            db.flush()
+            for day in range(5):
+                db.add(
+                    TrainerAvailability(
+                        trainer_id=marcus_trainer.id,
+                        gym_id=iron_peak.id,
+                        day_of_week=day,
+                        start_time="08:00",
+                        end_time="17:00",
+                        is_active=True,
+                    )
+                )
+
+        elena_user = get_or_create_user(
+            db,
+            username="coach_elena",
+            email="elena@ironpeak.example.com",
+            password="Trainer123!",
+            first_name="Elena",
+            last_name="Rostova",
+            role=UserRole.TRAINER,
+            phone="+1-555-0402",
+            address="420 Summit Ave",
+        )
+        elena_trainer = db.scalar(select(Trainer).where(Trainer.user_id == elena_user.id))
+        if elena_trainer is None:
+            elena_trainer = Trainer(
+                user_id=elena_user.id,
+                gym_id=iron_peak.id,
+                specialty="Fat Loss, HIIT & Mobility",
+                bio="Former track athlete specializing in metabolic conditioning and injury-free mobility.",
+                hourly_rate=Decimal("40.00"),
+                experience_years=5,
+                is_available_for_booking=True,
+            )
+            db.add(elena_trainer)
+            db.flush()
+            for day in (1, 3, 5):
+                db.add(
+                    TrainerAvailability(
+                        trainer_id=elena_trainer.id,
+                        gym_id=iron_peak.id,
+                        day_of_week=day,
+                        start_time="10:00",
+                        end_time="19:00",
+                        is_active=True,
+                    )
+                )
+
+        sara_m = db.scalar(select(Member).join(Member.user).where(User.email == "sara@example.com"))
+        if sara_m is not None:
+            if sara_m.assigned_trainer_id is None:
+                sara_m.assigned_trainer_id = marcus_trainer.id
+                db.add(sara_m)
+            if db.scalar(select(MemberBodyProfile).where(MemberBodyProfile.member_id == sara_m.id)) is None:
+                db.add(
+                    MemberBodyProfile(
+                        member_id=sara_m.id,
+                        weight_kg=Decimal("61.50"),
+                        height_cm=Decimal("168.00"),
+                        age=26,
+                        fitness_goal=FitnessGoal.MUSCLE_GAIN,
+                        experience_level=ExperienceLevel.INTERMEDIATE,
+                        workout_days_per_week=4,
+                        injuries_or_notes="Slight left knee sensitivity on deep plyometrics",
+                        bmi=Decimal("21.8"),
+                        bmi_category="Normal Weight",
+                    )
+                )
+            if db.scalar(select(WorkoutLog.id).where(WorkoutLog.member_id == sara_m.id).limit(1)) is None:
+                db.add_all(
+                    [
+                        WorkoutLog(
+                            member_id=sara_m.id,
+                            gym_id=iron_peak.id,
+                            workout_date=today - timedelta(days=1),
+                            workout_type="Leg Day",
+                            muscle_groups="Quads, Hamstrings, Glutes",
+                            exercises_summary="Goblet Squat 4x10, Romanian Deadlift 3x10, Calf Raises 4x15",
+                            duration_minutes=50,
+                            calories_burned=390,
+                            notes="Felt strong on RDLs",
+                        ),
+                        WorkoutLog(
+                            member_id=sara_m.id,
+                            gym_id=iron_peak.id,
+                            workout_date=today - timedelta(days=3),
+                            workout_type="Chest Day",
+                            muscle_groups="Chest, Shoulders, Triceps",
+                            exercises_summary="Incline DB Press 4x10, Cable Fly 3x12, Rope Pushdown 3x12",
+                            duration_minutes=45,
+                            calories_burned=320,
+                        ),
+                    ]
+                )
+            if db.scalar(select(TrainerBooking.id).where(TrainerBooking.member_id == sara_m.id).limit(1)) is None:
+                db.add(
+                    TrainerBooking(
+                        gym_id=iron_peak.id,
+                        trainer_id=marcus_trainer.id,
+                        member_id=sara_m.id,
+                        session_date=today + timedelta(days=2),
+                        start_time="10:00",
+                        duration_minutes=60,
+                        status=BookingStatus.CONFIRMED,
+                        goal_notes="Form check on squat depth and upper push progression",
+                        trainer_notes="Confirmed! Bring lifting straps.",
+                        is_read_by_trainer=True,
+                        is_read_by_member=False,
+                    )
+                )
 
         db.commit()
     print("Seed completed successfully.")

@@ -57,7 +57,7 @@ class ReminderLogRead(BaseModel):
 
 class InAppNotificationRead(BaseModel):
     id: int
-    reminder_type: ReminderType
+    reminder_type: str
     member_id: int
     member_name: str
     gym_id: int
@@ -88,9 +88,14 @@ class ReminderRunSummary(BaseModel):
 class MonthlyReportRow(BaseModel):
     month: str
     revenue_paid: Decimal
+    membership_revenue: Decimal = Decimal("0.00")
+    store_revenue: Decimal = Decimal("0.00")
     pending_amount: Decimal
     failed_amount: Decimal
+    expenses_total: Decimal = Decimal("0.00")
+    net_profit: Decimal = Decimal("0.00")
     payments_count: int
+    store_orders_count: int = 0
     new_members: int
     attendance_check_ins: int
 
@@ -108,7 +113,11 @@ class MonthlyReportRead(BaseModel):
     months: list[MonthlyReportRow]
     plans: list[PlanBreakdownRow]
     total_revenue: Decimal
+    membership_revenue: Decimal = Decimal("0.00")
+    store_revenue: Decimal = Decimal("0.00")
     total_pending: Decimal
+    total_expenses: Decimal = Decimal("0.00")
+    net_profit: Decimal = Decimal("0.00")
     total_members: int
     active_members: int
 

@@ -18,7 +18,10 @@ import type { MessageResponse } from "@/lib/types";
 
 const resetSchema = z
   .object({
-    new_password: z.string().min(8, "Password must be at least 8 characters"),
+    new_password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, "Include uppercase, lowercase, and a number"),
     confirm_password: z.string().min(1, "Confirm your new password"),
   })
   .refine((d) => d.new_password === d.confirm_password, {

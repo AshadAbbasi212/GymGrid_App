@@ -14,6 +14,35 @@ export function getBackendBaseUrl(): string {
   ).replace(/\/$/, "");
 }
 
+export function verifySameOriginRequest(request: Request): boolean {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return true;
+  }
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite.toLowerCase() === "cross-site") {
+    return false;
+  }
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    return true;
+  }
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const requestHost = (
+      request.headers.get("x-forwarded-host") ||
+      request.headers.get("host") ||
+      ""
+    )
+      .split(",")[0]
+      .trim()
+      .toLowerCase();
+    return Boolean(requestHost) && originHost === requestHost;
+  } catch {
+    return false;
+  }
+}
+
 function getJwtSecretBytes(): Uint8Array {
   const secret =
     process.env.JWT_SECRET_KEY ||
@@ -62,6 +91,8 @@ export function getRoleHomePath(role: UserRole | undefined): string {
       return "/admin";
     case "gym_admin":
       return "/gym";
+    case "trainer":
+      return "/trainer";
     case "member":
       return "/member";
     default:
@@ -78,7 +109,9 @@ export function setAuthCookies(
     role?: UserRole;
   }
 ): void {
-  const isSecure = process.env.COOKIE_SECURE === "true";
+  const isSecure =
+    process.env.COOKIE_SECURE === "true" ||
+    (process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false");
 
   response.cookies.set(ACCESS_COOKIE_NAME, tokens.access_token, {
     httpOnly: true,

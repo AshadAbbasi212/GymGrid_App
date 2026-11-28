@@ -17,10 +17,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/app-shell";
+import { CurrencyCombobox } from "@/components/currency-combobox";
 import { useAuth } from "@/components/providers";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,6 @@ import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricStrip, StatCard } from "@/components/ui/stat-card";
 import {
@@ -50,7 +50,7 @@ import type {
   PaginatedResponse,
   PaymentRead,
 } from "@/lib/types";
-import { formatCurrency, formatDate, SUPPORTED_CURRENCIES } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 
 const gymEditSchema = z.object({
   name: z.string().min(2, "Gym name is required"),
@@ -104,10 +104,14 @@ export default function GymDashboardPage() {
     register,
     handleSubmit,
     reset,
+    control,
+    setValue,
     formState: { errors },
   } = useForm<GymEditValues>({
     resolver: zodResolver(gymEditSchema),
+    defaultValues: { name: "", address: "", contact_number: "", currency: "USD" },
   });
+  const editCurrency = useWatch({ control, name: "currency" }) || "USD";
 
   const openEditGym = () => {
     if (!gym) return;
@@ -467,13 +471,11 @@ export default function GymDashboardPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-gym-currency">Currency</Label>
-              <Select id="edit-gym-currency" {...register("currency")}>
-                {SUPPORTED_CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
+              <CurrencyCombobox
+                id="edit-gym-currency"
+                value={editCurrency}
+                onChange={(code) => setValue("currency", code, { shouldDirty: true })}
+              />
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-border">

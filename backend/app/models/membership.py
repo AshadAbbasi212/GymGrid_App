@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.coaching import Trainer
     from app.models.gym import Gym
     from app.models.locker import Locker
     from app.models.payment import Payment
@@ -68,6 +69,9 @@ class Member(Base):
     membership_plan_id: Mapped[int | None] = mapped_column(
         ForeignKey("membership_plans.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    assigned_trainer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("trainers.id", ondelete="SET NULL"), index=True, nullable=True
+    )
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
@@ -81,6 +85,7 @@ class Member(Base):
     user: Mapped["User"] = relationship(back_populates="member_profile")
     gym: Mapped["Gym"] = relationship(back_populates="members")
     membership_plan: Mapped["MembershipPlan | None"] = relationship(back_populates="members")
+    assigned_trainer: Mapped["Trainer | None"] = relationship(back_populates="assigned_members")
     payments: Mapped[list["Payment"]] = relationship(
         back_populates="member", cascade="all, delete-orphan"
     )

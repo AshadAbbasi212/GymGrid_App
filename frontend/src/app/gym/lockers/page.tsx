@@ -2,19 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  KeyRound,
-  LayoutGrid,
-  List,
-  Lock,
-  LockOpen,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  Unlink,
-  UserPlus,
-} from "lucide-react";
+import { Layers, LayoutGrid, List, Lock, LockOpen, Pencil, Plus, Search, Trash2, Unlink, UserPlus, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -30,6 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -40,7 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { LockerRead, PaginatedResponse } from "@/lib/types";
+import type { LockerBulkCreateResponse, LockerRead, PaginatedResponse } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +59,11 @@ export default function GymLockersPage() {
   const [page, setPage] = useState(1);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkCount, setBulkCount] = useState("20");
+  const [bulkPrefix, setBulkPrefix] = useState("L-");
+  const [bulkStart, setBulkStart] = useState("1");
+  const [bulkZeroPad, setBulkZeroPad] = useState("2");
   const [editingLocker, setEditingLocker] = useState<LockerRead | null>(null);
   const [assigningLocker, setAssigningLocker] = useState<LockerRead | null>(null);
 
@@ -163,24 +157,61 @@ export default function GymLockersPage() {
     },
   });
 
+  const bulkMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<LockerBulkCreateResponse>("/lockers/bulk", {
+        method: "POST",
+        body: JSON.stringify({
+          count: Number(bulkCount),
+          prefix: bulkPrefix,
+          start_number: Number(bulkStart) || 1,
+          zero_pad: Number(bulkZeroPad) || 0,
+        }),
+      }),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ["gym-lockers"] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-lockers-available"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
+      setBulkOpen(false);
+      toast.success(res.message);
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : "Bulk locker creation failed");
+    },
+  });
+
+  const safeCount = Math.max(1, Math.min(500, Number(bulkCount) || 1));
+  const safeStart = Math.max(1, Number(bulkStart) || 1);
+  const safePad = Math.max(0, Math.min(5, Number(bulkZeroPad) || 0));
+  const endNum = safeStart + safeCount - 1;
+  const padWidth = safePad > 0 ? Math.max(safePad, String(endNum).length) : 0;
+  const previewFirst = `${bulkPrefix.trim()}${padWidth > 0 ? String(safeStart).padStart(padWidth, "0") : safeStart}`;
+  const previewLast = `${bulkPrefix.trim()}${padWidth > 0 ? String(endNum).padStart(padWidth, "0") : endNum}`;
+
   const lockers = lockersQuery.data?.items ?? [];
 
   return (
     <AppShell
       title="Locker Matrix"
-      subtitle="Monitor facility storage, assign units to athletes, and manage capacity"
+      subtitle="Monitor facility storage, assign units to athletes, and bulk-provision locker banks"
       actions={
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditingLocker(null);
-            lockerForm.reset({ locker_number: "" });
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          Add Locker
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)}>
+            <Layers className="h-4 w-4" />
+            Bulk Add Lockers
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingLocker(null);
+              lockerForm.reset({ locker_number: "" });
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Add Locker
+          </Button>
+        </div>
       }
     >
       {/* Controls Bar */}
@@ -582,6 +613,86 @@ export default function GymLockersPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title="Bulk Add Lockers"
+        description="Provision any exact number of lockers at once (10, 33, 59, 100, up to 500). Existing numbers are safely skipped."
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-count">Number of Lockers (1–500)</Label>
+              <Input
+                id="bulk-count"
+                type="number"
+                min={1}
+                max={500}
+                value={bulkCount}
+                onChange={(e) => setBulkCount(e.target.value)}
+                placeholder="e.g. 33 or 100"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-start">Starting Number</Label>
+              <Input
+                id="bulk-start"
+                type="number"
+                min={1}
+                value={bulkStart}
+                onChange={(e) => setBulkStart(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-prefix">Prefix (optional)</Label>
+              <Input
+                id="bulk-prefix"
+                maxLength={10}
+                value={bulkPrefix}
+                onChange={(e) => setBulkPrefix(e.target.value)}
+                placeholder="e.g. L- or IP-"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bulk-pad">Number Formatting</Label>
+              <Select
+                id="bulk-pad"
+                value={bulkZeroPad}
+                onChange={(e) => setBulkZeroPad(e.target.value)}
+              >
+                <option value="2">Zero-padded (01, 02...)</option>
+                <option value="3">3-digit padded (001, 002...)</option>
+                <option value="0">Plain numbers (1, 2...)</option>
+              </Select>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-xs space-y-1">
+            <p className="font-semibold text-foreground">Live Range Preview</p>
+            <p className="font-mono text-muted-foreground">
+              {safeCount} locker(s): <span className="text-foreground font-bold">{previewFirst}</span>{" "}
+              &rarr; <span className="text-foreground font-bold">{previewLast}</span>
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-border/60">
+            <Button type="button" variant="outline" onClick={() => setBulkOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={bulkMutation.isPending}
+              onClick={() => bulkMutation.mutate()}
+            >
+              {bulkMutation.isPending ? "Creating..." : `Create ${safeCount} Locker(s)`}
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </AppShell>
   );

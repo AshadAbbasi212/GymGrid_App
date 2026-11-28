@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBackendBaseUrl, setAuthCookies } from "@/lib/auth-server";
+import {
+  getBackendBaseUrl,
+  setAuthCookies,
+  verifySameOriginRequest,
+} from "@/lib/auth-server";
 import type { TokenResponse } from "@/lib/types";
 
 export async function POST(request: NextRequest) {
+  if (!verifySameOriginRequest(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin request rejected.", code: "csrf_forbidden" },
+      { status: 403 }
+    );
+  }
   try {
     const body = await request.json();
     const backendRes = await fetch(`${getBackendBaseUrl()}/api/v1/auth/login`, {

@@ -5,6 +5,7 @@ from app.api.v1 import (
     audit_logs,
     auth,
     dashboard,
+    fitness,
     gyms,
     health,
     lockers,
@@ -15,6 +16,8 @@ from app.api.v1 import (
     public,
     reminders,
     reports,
+    store,
+    trainers,
 )
 
 api_router = APIRouter()
@@ -31,4 +34,7 @@ api_router.include_router(member_portal.router)
 api_router.include_router(attendance.router)
 api_router.include_router(reminders.router)
 api_router.include_router(reports.router)
+api_router.include_router(store.router)
+api_router.include_router(trainers.router)
+api_router.include_router(fitness.router)
 api_router.include_router(audit_logs.router)

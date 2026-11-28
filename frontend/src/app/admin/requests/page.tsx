@@ -4,10 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ClipboardList, Mail, Phone, Rocket, Search, X } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/app-shell";
+import { CurrencyCombobox } from "@/components/currency-combobox";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -36,7 +36,7 @@ import type {
   RequestStatus,
 } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
-import { cn, formatDate, SUPPORTED_CURRENCIES } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 
 const provisionSchema = z.object({
   gym_name: z.string().min(2, "Gym name is required"),
@@ -83,6 +83,7 @@ export default function GymRequestsPage() {
       admin_phone: "",
     },
   });
+  const provCurrency = useWatch({ control: provisionForm.control, name: "currency" }) || "USD";
 
   const openProvisionModal = (req: GymRequestRead) => {
     const parts = req.name.trim().split(/\s+/);
@@ -356,13 +357,11 @@ export default function GymRequestsPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="prov-currency">Currency</Label>
-              <Select id="prov-currency" {...provisionForm.register("currency")}>
-                {SUPPORTED_CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
+              <CurrencyCombobox
+                id="prov-currency"
+                value={provCurrency}
+                onChange={(code) => provisionForm.setValue("currency", code, { shouldDirty: true })}
+              />
             </div>
           </div>
           <div className="space-y-1.5">

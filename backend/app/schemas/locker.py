@@ -16,6 +16,14 @@ class LockerAssignRequest(BaseModel):
     member_id: int
 
 
+class LockerBulkCreate(BaseModel):
+    gym_id: int | None = None
+    count: int = Field(ge=1, le=500)
+    prefix: str = Field(default="L-", max_length=10)
+    start_number: int = Field(default=1, ge=1, le=99999)
+    zero_pad: int = Field(default=2, ge=0, le=5)
+
+
 class LockerRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -28,3 +36,12 @@ class LockerRead(BaseModel):
     assigned_member_name: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class LockerBulkCreateResponse(BaseModel):
+    created_count: int
+    skipped_count: int
+    first_locker_number: str | None = None
+    last_locker_number: str | None = None
+    message: str
+    created_lockers: list[LockerRead] = Field(default_factory=list)

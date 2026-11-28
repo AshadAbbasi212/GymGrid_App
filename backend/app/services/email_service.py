@@ -31,10 +31,12 @@ class ConsoleEmailBackend:
 
 class SmtpEmailBackend:
     def send_email(self, *, to: str, subject: str, body: str) -> None:
+        if "\r" in to or "\n" in to or "\r" in subject or "\n" in subject:
+            raise ValueError("Email headers cannot contain newline characters.")
         msg = EmailMessage()
         msg["From"] = settings.EMAIL_FROM
-        msg["To"] = to
-        msg["Subject"] = subject
+        msg["To"] = to.strip()
+        msg["Subject"] = subject.strip()
         msg.set_content(body)
 
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:

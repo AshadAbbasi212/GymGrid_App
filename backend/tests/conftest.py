@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
@@ -52,10 +53,12 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
 
     prev_scheduler = settings.ENABLE_SCHEDULER
     settings.ENABLE_SCHEDULER = False
+    limiter.clear()
     app.dependency_overrides[get_db] = _override_get_db
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    limiter.clear()
     settings.ENABLE_SCHEDULER = prev_scheduler
 
 

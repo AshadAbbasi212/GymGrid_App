@@ -45,14 +45,16 @@ def list_plans(
         scoped_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=gym_id)
         if scoped_gym_id is not None:
             stmt = stmt.where(MembershipPlan.gym_id == scoped_gym_id)
+        if is_active is not None:
+            stmt = stmt.where(MembershipPlan.is_active.is_(is_active))
     else:
+        stmt = stmt.join(MembershipPlan.gym).where(
+            MembershipPlan.is_active.is_(True),
+            Gym.is_active.is_(True),
+        )
         if gym_id is not None:
             stmt = stmt.where(MembershipPlan.gym_id == gym_id)
-        if is_active is None:
-            stmt = stmt.where(MembershipPlan.is_active.is_(True))
 
-    if is_active is not None:
-        stmt = stmt.where(MembershipPlan.is_active.is_(is_active))
     if search and search.strip():
         term = f"%{search.strip()}%"
         stmt = stmt.where(

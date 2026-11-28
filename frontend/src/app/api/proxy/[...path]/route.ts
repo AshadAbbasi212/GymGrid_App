@@ -5,8 +5,20 @@ import {
   getBackendBaseUrl,
   REFRESH_COOKIE_NAME,
   setAuthCookies,
+  verifySameOriginRequest,
 } from "@/lib/auth-server";
 import type { TokenResponse } from "@/lib/types";
+
+const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
+
+function isValidProxyPath(segments: string[]): boolean {
+  if (!segments || segments.length < 2 || segments[0] !== "v1") {
+    return false;
+  }
+  return segments.every(
+    (seg) => seg !== "." && seg !== ".." && SAFE_SEGMENT_RE.test(seg)
+  );
+}
 
 async function tryRefresh(refreshToken: string): Promise<TokenResponse | null> {
   try {
@@ -27,7 +39,21 @@ async function handleProxy(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
+  if (!verifySameOriginRequest(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin state-changing request rejected.", code: "csrf_forbidden" },
+      { status: 403 }
+    );
+  }
+
   const { path } = await context.params;
+  if (!isValidProxyPath(path)) {
+    return NextResponse.json(
+      { detail: "Invalid API proxy path.", code: "invalid_proxy_path" },
+      { status: 400 }
+    );
+  }
+
   const search = request.nextUrl.search;
   const targetUrl = `${getBackendBaseUrl()}/api/${path.join("/")}${search}`;
 

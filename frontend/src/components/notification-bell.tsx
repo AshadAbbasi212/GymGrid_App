@@ -18,8 +18,17 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
 
   const isMember = user?.role === "member";
-  const listPath = isMember ? "/member/me/notifications" : "/reminders/notifications";
-  const markReadPath = isMember ? "/member/me/notifications/read" : "/reminders/notifications/read";
+  const isTrainer = user?.role === "trainer";
+  const listPath = isMember
+    ? "/member/me/notifications"
+    : isTrainer
+      ? "/trainers/me/notifications"
+      : "/reminders/notifications";
+  const markReadPath = isMember
+    ? "/member/me/notifications/read"
+    : isTrainer
+      ? "/trainers/me/notifications/read"
+      : "/reminders/notifications/read";
 
   const notificationsQuery = useQuery({
     queryKey: ["notifications", user?.id, user?.role],
@@ -142,10 +151,23 @@ export function NotificationBell() {
                   </p>
                   <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
                     <Badge
-                      variant={item.reminder_type === "overdue_fee" ? "destructive" : "warning"}
+                      variant={
+                        item.reminder_type === "overdue_fee"
+                          ? "destructive"
+                          : item.reminder_type === "new_booking" ||
+                              item.reminder_type === "booking_update"
+                            ? "default"
+                            : "warning"
+                      }
                       className="text-[10px] py-0"
                     >
-                      {item.reminder_type === "overdue_fee" ? "Overdue Fee" : "Expiring Soon"}
+                      {item.reminder_type === "overdue_fee"
+                        ? "Overdue Fee"
+                        : item.reminder_type === "new_booking"
+                          ? "New Booking"
+                          : item.reminder_type === "booking_update"
+                            ? "Trainer Session"
+                            : "Expiring Soon"}
                     </Badge>
                     <span className="tabular-nums">{formatDate(item.sent_at)}</span>
                   </div>

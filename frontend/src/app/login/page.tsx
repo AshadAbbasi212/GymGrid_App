@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Eye, EyeOff, ShieldCheck, UserCheck, Users } from "lucide-react";
+import { CheckCircle2, Dumbbell, Eye, EyeOff, ShieldCheck, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -54,12 +54,21 @@ function LoginFormContent() {
       toast.success(`Welcome back, ${data.user.full_name}!`);
 
       const nextPath = searchParams.get("next");
-      if (nextPath && nextPath.startsWith("/")) {
-        router.push(nextPath);
+      const safeNext =
+        nextPath &&
+        nextPath.startsWith("/") &&
+        !nextPath.startsWith("//") &&
+        !nextPath.startsWith("/\\")
+          ? nextPath
+          : null;
+      if (safeNext) {
+        router.push(safeNext);
       } else if (data.user.role === "super_admin") {
         router.push("/admin");
       } else if (data.user.role === "gym_admin") {
         router.push("/gym");
+      } else if (data.user.role === "trainer") {
+        router.push("/trainer");
       } else if (!data.user.member_id) {
         router.push("/onboarding");
       } else {
@@ -78,6 +87,10 @@ function LoginFormContent() {
     setValue("username", username);
     setValue("password", password);
   };
+
+  const showDemoQuickFill =
+    process.env.NEXT_PUBLIC_SHOW_DEMO_CREDENTIALS === "true" ||
+    process.env.NODE_ENV !== "production";
 
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
@@ -101,7 +114,7 @@ function LoginFormContent() {
           <div className="space-y-3 border-t border-white/10 pt-6 text-xs text-[#d6d5ce]">
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-[#d9f99d] shrink-0" />
-              <span>Role-protected Super Admin, Gym Admin &amp; Member portals</span>
+              <span>Role-protected Super Admin, Gym Admin, Trainer &amp; Member portals</span>
             </div>
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-[#d9f99d] shrink-0" />
@@ -181,54 +194,66 @@ function LoginFormContent() {
             </Button>
           </form>
 
-          {/* Seeded Demo Quick-Fill */}
-          <Card className="bg-muted/35 border-dashed">
-            <CardHeader className="pb-2.5 pt-4 px-4">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Quick-Fill Demo Accounts
-                </CardTitle>
-                <Badge variant="secondary" className="text-[10px]">
-                  Seeded Data
-                </Badge>
-              </div>
-              <CardDescription className="text-xs">
-                Click any role to populate credentials for instant exploration
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 pb-4">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="justify-start"
-                onClick={() => fillDemo("superadmin", "SuperAdmin123!")}
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                Super Admin
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="justify-start"
-                onClick={() => fillDemo("admin_ironpeak", "GymAdmin123!")}
-              >
-                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                Gym Admin
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="justify-start"
-                onClick={() => fillDemo("alex_member", "Member123!")}
-              >
-                <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
-                Member
-              </Button>
-            </CardContent>
-          </Card>
+          {/* Seeded Demo Quick-Fill (development/demo only) */}
+          {showDemoQuickFill && (
+            <Card className="bg-muted/35 border-dashed">
+              <CardHeader className="pb-2.5 pt-4 px-4">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Quick-Fill Demo Accounts
+                  </CardTitle>
+                  <Badge variant="secondary" className="text-[10px]">
+                    Seeded Data
+                  </Badge>
+                </div>
+                <CardDescription className="text-xs">
+                  Click any role to populate credentials for instant exploration
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2 px-4 pb-4">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => fillDemo("superadmin", "SuperAdmin123!")}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                  Super Admin
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => fillDemo("admin_ironpeak", "GymAdmin123!")}
+                >
+                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  Gym Admin
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => fillDemo("coach_marcus", "Trainer123!")}
+                >
+                  <Dumbbell className="h-3.5 w-3.5 text-muted-foreground" />
+                  Trainer
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => fillDemo("alex_member", "Member123!")}
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                  Member
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground border-t border-border pt-4">
             <p>

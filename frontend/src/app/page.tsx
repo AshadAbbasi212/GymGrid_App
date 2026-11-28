@@ -80,12 +80,21 @@ const PORTALS = [
     ],
   },
   {
+    role: "Trainer Portal",
+    summary: "Coaching & session desk",
+    points: [
+      "Manage weekly availability & booking slots",
+      "Confirm or complete member training sessions",
+      "Track assigned athletes' BMI & workout logs",
+    ],
+  },
+  {
     role: "Member Portal",
     summary: "Digital membership pass",
     points: [
       "Live membership card & term countdown",
-      "Switch locations or upgrade plans anytime",
-      "View assigned locker & download receipts",
+      "AI coach, workout log & trainer bookings",
+      "Switch locations, buy supplements & receipts",
     ],
   },
 ];
@@ -264,14 +273,14 @@ export default function HomePage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mb-12 space-y-2">
               <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-                Three Tailored Workspaces
+                Four Tailored Workspaces
               </p>
               <h2 className="font-display text-3xl font-bold tracking-tight">
                 Role-aware portals out of the box
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
               {PORTALS.map((portal) => (
                 <div
                   key={portal.role}

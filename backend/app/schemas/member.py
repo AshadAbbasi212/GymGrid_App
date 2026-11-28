@@ -1,7 +1,8 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.security import validate_password_strength
 from app.models.enums import PaymentMethod, PaymentStatus
 from app.schemas.auth import UserRead
 from app.schemas.locker import LockerRead
@@ -20,12 +21,18 @@ class MemberCreate(BaseModel):
     address: str = Field(default="", max_length=500)
     membership_plan_id: int | None = None
     locker_id: int | None = None
+    assigned_trainer_id: int | None = None
     start_date: date | None = None
     end_date: date | None = None
     is_active: bool = True
     create_initial_payment: bool = True
     payment_method: PaymentMethod = PaymentMethod.CASH
     payment_status: PaymentStatus = PaymentStatus.PENDING
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 
 class MemberUpdate(BaseModel):
@@ -34,6 +41,7 @@ class MemberUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=500)
     membership_plan_id: int | None = None
+    assigned_trainer_id: int | None = None
     start_date: date | None = None
     end_date: date | None = None
     is_active: bool | None = None
@@ -92,6 +100,9 @@ class MemberRead(BaseModel):
     latest_payment_status: PaymentStatus | None = None
     locker_id: int | None = None
     locker_number: str | None = None
+    assigned_trainer_id: int | None = None
+    assigned_trainer_name: str | None = None
+    assigned_trainer_specialty: str | None = None
     created_at: datetime
     updated_at: datetime
 

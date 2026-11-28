@@ -9,6 +9,7 @@ from app.db.base import Base
 from app.models.enums import UserRole
 
 if TYPE_CHECKING:
+    from app.models.coaching import Trainer
     from app.models.gym import GymAdmin
     from app.models.membership import Member
 
@@ -44,6 +45,9 @@ class User(Base):
     )
 
     gym_admin_profile: Mapped["GymAdmin | None"] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    trainer_profile: Mapped["Trainer | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
     member_profile: Mapped["Member | None"] = relationship(

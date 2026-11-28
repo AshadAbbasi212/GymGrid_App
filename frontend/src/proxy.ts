@@ -12,9 +12,10 @@ import type { UserRole } from "@/lib/types";
 const ROLE_ROUTE_RULES: Array<{ prefix: string; roles: UserRole[] }> = [
   { prefix: "/admin", roles: ["super_admin"] },
   { prefix: "/gym", roles: ["gym_admin"] },
+  { prefix: "/trainer", roles: ["trainer"] },
   { prefix: "/member", roles: ["member"] },
   { prefix: "/onboarding", roles: ["member"] },
-  { prefix: "/settings", roles: ["super_admin", "gym_admin", "member"] },
+  { prefix: "/settings", roles: ["super_admin", "gym_admin", "trainer", "member"] },
 ];
 
 const AUTH_PAGES = ["/login", "/register"];
@@ -41,7 +42,7 @@ export async function proxy(request: NextRequest) {
     const verified = await verifyJwtToken(accessToken, "access");
     if (verified) {
       isAuthenticated = true;
-      activeRole = verified.role ?? roleCookie;
+      activeRole = verified.role;
     }
   }
 
@@ -49,7 +50,7 @@ export async function proxy(request: NextRequest) {
     const verifiedRefresh = await verifyJwtToken(refreshToken, "refresh");
     if (verifiedRefresh) {
       isAuthenticated = true;
-      activeRole = roleCookie;
+      activeRole = verifiedRefresh.role ?? roleCookie;
     }
   }
 

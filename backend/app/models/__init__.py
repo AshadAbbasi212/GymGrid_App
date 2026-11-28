@@ -1,8 +1,22 @@
+from app.models.coaching import (
+    MemberBodyProfile,
+    Trainer,
+    TrainerAvailability,
+    TrainerBooking,
+    WorkoutLog,
+)
+from app.models.commerce import GymExpense, StoreOrder, StoreProduct
 from app.models.enums import (
+    BookingStatus,
+    ExpenseCategory,
+    ExperienceLevel,
+    FitnessGoal,
     PaymentMethod,
     PaymentStatus,
+    ProductCategory,
     ReminderType,
     RequestStatus,
+    StoreOrderStatus,
     UserRole,
 )
 from app.models.gym import Gym, GymAdmin, GymRequest
@@ -18,6 +32,12 @@ __all__ = [
     "PaymentStatus",
     "RequestStatus",
     "ReminderType",
+    "ExpenseCategory",
+    "ProductCategory",
+    "StoreOrderStatus",
+    "BookingStatus",
+    "FitnessGoal",
+    "ExperienceLevel",
     "User",
     "Gym",
     "GymAdmin",
@@ -29,4 +49,12 @@ __all__ = [
     "AttendanceRecord",
     "ReminderLog",
     "AuditLog",
+    "GymExpense",
+    "StoreProduct",
+    "StoreOrder",
+    "Trainer",
+    "TrainerAvailability",
+    "TrainerBooking",
+    "MemberBodyProfile",
+    "WorkoutLog",
 ]

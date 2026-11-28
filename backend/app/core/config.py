@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     PASSWORD_RESET_EXPIRE_MINUTES: int = 30
     FRONTEND_BASE_URL: str = "http://localhost:3000"
     RATE_LIMIT_ENABLED: bool = True
+    TRUST_PROXY_HEADERS: bool = False
 
     CORS_ORIGINS: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
@@ -42,6 +43,7 @@ class Settings(BaseSettings):
     SMTP_USE_TLS: bool = True
     ENABLE_SCHEDULER: bool = True
     REMINDER_INTERVAL_HOURS: int = 24
+    GEMINI_API_KEY: str = ""
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

@@ -10,10 +10,21 @@ from app.core.config import settings
 def create_db_engine(database_url: str):
     is_sqlite = database_url.startswith("sqlite")
     connect_args: dict[str, Any] = {"check_same_thread": False} if is_sqlite else {}
+    pool_kwargs: dict[str, Any] = (
+        {}
+        if is_sqlite
+        else {
+            # Keep pools modest for Supabase Nano Session Pooler limits.
+            "pool_size": 5,
+            "max_overflow": 5,
+            "pool_recycle": 1800,
+        }
+    )
     engine = create_engine(
         database_url,
         connect_args=connect_args,
         pool_pre_ping=not is_sqlite,
+        **pool_kwargs,
     )
     if is_sqlite:
 

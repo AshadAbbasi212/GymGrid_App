@@ -11,6 +11,21 @@ from app.core.config import settings
 _password_hasher = PasswordHasher()
 
 
+def validate_password_strength(password: str) -> str:
+    """Enforce baseline complexity rules (8-128 chars, upper, lower, digit)."""
+    if not password or not password.strip() or len(password) < 8 or len(password) > 128:
+        raise ValueError("Password must be between 8 and 128 characters.")
+    has_upper = any(c.isupper() for c in password)
+    has_lower = any(c.islower() for c in password)
+    has_digit = any(c.isdigit() for c in password)
+    if not (has_upper and has_lower and has_digit):
+        raise ValueError(
+            "Password must include at least one uppercase letter, "
+            "one lowercase letter, and one number."
+        )
+    return password
+
+
 def hash_password(password: str) -> str:
     return _password_hasher.hash(password)
 
@@ -46,7 +61,7 @@ def create_access_token(
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def create_refresh_token(user_id: int, token_version: int) -> str:
+def create_refresh_token(user_id: int, token_version: int, role: str | None = None) -> str:
     now = datetime.now(UTC)
     expire = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     payload: dict[str, Any] = {
@@ -57,6 +72,8 @@ def create_refresh_token(user_id: int, token_version: int) -> str:
         "exp": int(expire.timestamp()),
         "jti": str(uuid.uuid4()),
     }
+    if role is not None:
+        payload["role"] = role
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 

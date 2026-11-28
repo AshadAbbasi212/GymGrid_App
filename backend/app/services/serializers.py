@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.coaching import Trainer
 from app.models.gym import GymAdmin
 from app.models.locker import Locker
 from app.models.membership import Member, MembershipPlan
@@ -49,10 +50,22 @@ def compute_expiry_info(
 def serialize_user(user: User, db: Session | None = None) -> UserRead:
     gym_id: int | None = None
     member_id: int | None = None
+    trainer_id: int | None = None
     if user.gym_admin_profile is not None:
         gym_id = user.gym_admin_profile.gym_id
     elif db is not None:
         gym_id = db.scalar(select(GymAdmin.gym_id).where(GymAdmin.user_id == user.id))
+
+    if user.trainer_profile is not None:
+        trainer_id = user.trainer_profile.id
+        if gym_id is None:
+            gym_id = user.trainer_profile.gym_id
+    elif db is not None:
+        tr = db.scalar(select(Trainer).where(Trainer.user_id == user.id))
+        if tr is not None:
+            trainer_id = tr.id
+            if gym_id is None:
+                gym_id = tr.gym_id
 
     if user.member_profile is not None:
         member_id = user.member_profile.id
@@ -72,6 +85,7 @@ def serialize_user(user: User, db: Session | None = None) -> UserRead:
         is_active=user.is_active,
         gym_id=gym_id,
         member_id=member_id,
+        trainer_id=trainer_id,
         created_at=user.created_at,
     )
 
@@ -180,6 +194,13 @@ def serialize_member(member: Member, db: Session | None = None) -> MemberRead:
         )
     )
 
+    assigned_trainer_name = None
+    assigned_trainer_specialty = None
+    if member.assigned_trainer is not None:
+        assigned_trainer_specialty = member.assigned_trainer.specialty
+        if member.assigned_trainer.user is not None:
+            assigned_trainer_name = member.assigned_trainer.user.full_name
+
     return MemberRead(
         id=member.id,
         user_id=member.user_id,
@@ -209,6 +230,9 @@ def serialize_member(member: Member, db: Session | None = None) -> MemberRead:
         latest_payment_status=latest_payment.status if latest_payment else None,
         locker_id=member.locker.id if member.locker else None,
         locker_number=member.locker.locker_number if member.locker else None,
+        assigned_trainer_id=member.assigned_trainer_id,
+        assigned_trainer_name=assigned_trainer_name,
+        assigned_trainer_specialty=assigned_trainer_specialty,
         created_at=member.created_at,
         updated_at=member.updated_at,
     )

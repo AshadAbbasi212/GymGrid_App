@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppException
+from app.core.rate_limit import limiter
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -31,6 +32,7 @@ def build_token_response(user: User, db: Session) -> TokenResponse:
     refresh_token = create_refresh_token(
         user_id=user.id,
         token_version=user.token_version,
+        role=user.role.value,
     )
     return TokenResponse(
         access_token=access_token,
@@ -43,12 +45,25 @@ def build_token_response(user: User, db: Session) -> TokenResponse:
 
 def authenticate_user(db: Session, username_or_email: str, password: str) -> User:
     identifier = username_or_email.strip()
+    account_key = identifier.lower()
+    enforce_account_limit = settings.RATE_LIMIT_ENABLED and settings.ENVIRONMENT.lower() != "test"
+    if enforce_account_limit:
+        limiter.assert_not_limited(
+            "auth_login_failed",
+            account_key,
+            max_requests=10,
+            window_seconds=300,
+            detail="Too many failed login attempts for this account. Please wait 5 minutes.",
+        )
+
     user = db.scalar(
         select(User).where(
-            or_(User.username == identifier, User.email == identifier.lower())
+            or_(User.username == identifier, User.email == account_key)
         )
     )
     if user is None:
+        if enforce_account_limit:
+            limiter.record_hit("auth_login_failed", account_key, window_seconds=300)
         raise AppException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username/email or password.",
@@ -57,6 +72,8 @@ def authenticate_user(db: Session, username_or_email: str, password: str) -> Use
 
     is_valid, needs_rehash = verify_password(password, user.hashed_password)
     if not is_valid:
+        if enforce_account_limit:
+            limiter.record_hit("auth_login_failed", account_key, window_seconds=300)
         raise AppException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username/email or password.",
@@ -68,6 +85,9 @@ def authenticate_user(db: Session, username_or_email: str, password: str) -> Use
             detail="User account is inactive.",
             code="inactive_user",
         )
+
+    if enforce_account_limit:
+        limiter.clear_key("auth_login_failed", account_key)
 
     if needs_rehash:
         user.hashed_password = hash_password(password)

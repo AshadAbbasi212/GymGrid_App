@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.security import validate_password_strength
 from app.models.enums import RequestStatus
 from app.schemas.plan import MembershipPlanRead
 
@@ -79,6 +80,11 @@ class GymAdminCreate(BaseModel):
     address: str = Field(default="", max_length=500)
     gym_id: int
 
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
+
 
 class GymAdminUpdate(BaseModel):
     gym_id: int | None = None
@@ -144,6 +150,11 @@ class GymRequestProvision(BaseModel):
     @classmethod
     def check_currency(cls, v: str) -> str:
         return _normalize_currency(v) or "USD"
+
+    @field_validator("admin_password")
+    @classmethod
+    def check_admin_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 
 class GymRequestProvisionResponse(BaseModel):

@@ -1,7 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.security import validate_password_strength
 from app.models.enums import UserRole
 
 
@@ -20,6 +21,7 @@ class UserRead(BaseModel):
     is_active: bool
     gym_id: int | None = None
     member_id: int | None = None
+    trainer_id: int | None = None
     created_at: datetime
 
 
@@ -31,6 +33,11 @@ class RegisterRequest(BaseModel):
     last_name: str = Field(min_length=1, max_length=150)
     phone: str = Field(default="", max_length=20)
     address: str = Field(default="", max_length=500)
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 
 class LoginRequest(BaseModel):
@@ -46,6 +53,11 @@ class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
+
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
@@ -54,6 +66,11 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=1)
     new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_reset_password_strength(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 
 class ProfileUpdateRequest(BaseModel):

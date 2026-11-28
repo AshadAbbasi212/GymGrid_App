@@ -2,7 +2,7 @@ from typing import Annotated
 
 import jwt
 from fastapi import APIRouter, Body, Depends, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -50,7 +50,7 @@ def register(
     username = payload.username.strip()
     email = payload.email.lower().strip()
 
-    if db.scalar(select(User.id).where(User.username == username)) is not None:
+    if db.scalar(select(User.id).where(func.lower(User.username) == username.lower())) is not None:
         raise AppException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Username is already taken.",
@@ -93,7 +93,11 @@ def login(
     return build_token_response(user, db)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit("auth_refresh", max_requests=30, window_seconds=60))],
+)
 def refresh_tokens(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
@@ -169,7 +173,11 @@ def update_me(
     return serialize_user(current_user, db=db)
 
 
-@router.post("/change-password", response_model=MessageResponse)
+@router.post(
+    "/change-password",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit("auth_change_password", max_requests=10, window_seconds=60))],
+)
 def change_password(
     payload: ChangePasswordRequest,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -219,7 +227,11 @@ def forgot_password(
     )
 
 
-@router.post("/reset-password", response_model=MessageResponse)
+@router.post(
+    "/reset-password",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit("auth_reset_password", max_requests=10, window_seconds=60))],
+)
 def reset_password(
     payload: ResetPasswordRequest,
     db: Annotated[Session, Depends(get_db)],

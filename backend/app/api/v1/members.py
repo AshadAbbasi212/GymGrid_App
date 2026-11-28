@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.dependencies import (
@@ -13,12 +13,14 @@ from app.core.dependencies import (
 from app.core.errors import AppException
 from app.core.security import hash_password
 from app.db.session import get_db
+from app.models.coaching import Trainer
 from app.models.enums import PaymentStatus, UserRole
 from app.models.gym import Gym
 from app.models.locker import Locker
 from app.models.membership import Member
 from app.models.payment import Payment
 from app.models.user import User
+from app.schemas.coaching import MemberAssignTrainerRequest
 from app.schemas.common import MessageResponse, PaginatedResponse
 from app.schemas.member import (
     MemberAssignPlanRequest,
@@ -54,6 +56,7 @@ def _load_member_or_404(db: Session, member_id: int) -> Member:
             selectinload(Member.gym),
             selectinload(Member.membership_plan),
             selectinload(Member.locker),
+            selectinload(Member.assigned_trainer).selectinload(Trainer.user),
             selectinload(Member.payments).selectinload(Payment.gym),
         )
         .where(Member.id == member_id)
@@ -93,6 +96,7 @@ def list_members(
             selectinload(Member.gym),
             selectinload(Member.membership_plan),
             selectinload(Member.locker),
+            selectinload(Member.assigned_trainer).selectinload(Trainer.user),
             selectinload(Member.payments),
         )
     )
@@ -172,7 +176,7 @@ def create_member(
 
     username = payload.username.strip()
     email = payload.email.lower().strip()
-    if db.scalar(select(User.id).where(User.username == username)) is not None:
+    if db.scalar(select(User.id).where(func.lower(User.username) == username.lower())) is not None:
         raise AppException(status.HTTP_409_CONFLICT, "Username already exists.", code="conflict")
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise AppException(status.HTTP_409_CONFLICT, "Email already exists.", code="conflict")
@@ -201,6 +205,17 @@ def create_member(
                 code="locker_unavailable",
             )
 
+    assigned_trainer_id: int | None = None
+    if payload.assigned_trainer_id is not None:
+        tr = db.get(Trainer, payload.assigned_trainer_id)
+        if tr is None or tr.gym_id != target_gym_id:
+            raise AppException(
+                status.HTTP_400_BAD_REQUEST,
+                "Selected trainer does not belong to this gym.",
+                code="invalid_trainer",
+            )
+        assigned_trainer_id = tr.id
+
     user = User(
         username=username,
         email=email,
@@ -218,6 +233,7 @@ def create_member(
     member = Member(
         user_id=user.id,
         gym_id=target_gym_id,
+        assigned_trainer_id=assigned_trainer_id,
         is_active=payload.is_active,
         start_date=payload.start_date,
         end_date=payload.end_date,
@@ -320,6 +336,15 @@ def update_member(
 
     if payload.is_active is not None:
         member.is_active = payload.is_active
+    if payload.assigned_trainer_id is not None:
+        tr = db.get(Trainer, payload.assigned_trainer_id)
+        if tr is None or tr.gym_id != member.gym_id:
+            raise AppException(
+                status.HTTP_400_BAD_REQUEST,
+                "Selected trainer does not belong to this gym.",
+                code="invalid_trainer",
+            )
+        member.assigned_trainer_id = tr.id
 
     db.add(user)
     db.add(member)
@@ -368,6 +393,49 @@ def assign_plan(
         action="assign_plan",
         summary=f"Assigned plan '{plan.name}' to {member.user.full_name}",
         changes={"plan_id": plan.id, "start_date": member.start_date, "end_date": member.end_date},
+    )
+    db.commit()
+    return serialize_member_detail(_load_member_or_404(db, member.id), db=db)
+
+
+@router.post("/{member_id}/assign-trainer", response_model=MemberDetailRead)
+def assign_trainer_to_member(
+    member_id: int,
+    payload: MemberAssignTrainerRequest,
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    db: Annotated[Session, Depends(get_db)],
+) -> MemberDetailRead:
+    member = _load_member_or_404(db, member_id)
+    assert_gym_access(current_user, db, member.gym_id)
+
+    trainer_label = "Unassigned"
+    if payload.trainer_id is not None:
+        trainer = db.scalar(
+            select(Trainer)
+            .options(selectinload(Trainer.user))
+            .where(Trainer.id == payload.trainer_id)
+        )
+        if trainer is None or trainer.gym_id != member.gym_id:
+            raise AppException(
+                status.HTTP_400_BAD_REQUEST,
+                "Selected trainer does not belong to this gym.",
+                code="invalid_trainer",
+            )
+        member.assigned_trainer_id = trainer.id
+        trainer_label = trainer.user.full_name if trainer.user else f"Trainer #{trainer.id}"
+    else:
+        member.assigned_trainer_id = None
+
+    db.add(member)
+    record_audit_log(
+        db,
+        actor=current_user,
+        gym_id=member.gym_id,
+        entity_type="member",
+        entity_id=member.id,
+        action="assign_trainer",
+        summary=f"Assigned trainer '{trainer_label}' to {member.user.full_name}",
+        changes={"trainer_id": member.assigned_trainer_id},
     )
     db.commit()
     return serialize_member_detail(_load_member_or_404(db, member.id), db=db)

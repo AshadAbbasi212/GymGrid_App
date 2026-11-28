@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.dependencies import require_role, resolve_scoped_gym_id
 from app.db.session import get_db
-from app.models.enums import PaymentStatus, RequestStatus, UserRole
+from app.models.commerce import StoreOrder
+from app.models.enums import PaymentStatus, RequestStatus, StoreOrderStatus, UserRole
 from app.models.gym import Gym, GymAdmin, GymRequest
 from app.models.locker import Locker
 from app.models.membership import Member, MembershipPlan
@@ -75,9 +76,14 @@ def get_dashboard_stats(
         if has_unpaid_fee or is_expired:
             unpaid_or_overdue_count += 1
 
+    month_start_dt = datetime(month_start.year, month_start.month, 1, tzinfo=UTC)
     rev_stmt = select(func.coalesce(func.sum(Payment.amount), 0)).where(
         Payment.status == PaymentStatus.PAID,
         Payment.payment_date >= month_start,
+    )
+    store_rev_stmt = select(func.coalesce(func.sum(StoreOrder.total_amount), 0)).where(
+        StoreOrder.status == StoreOrderStatus.PAID,
+        StoreOrder.purchased_at >= month_start_dt,
     )
     pending_stmt = select(
         func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0)
@@ -87,11 +93,14 @@ def get_dashboard_stats(
 
     if scoped_gym_id is not None:
         rev_stmt = rev_stmt.where(Payment.gym_id == scoped_gym_id)
+        store_rev_stmt = store_rev_stmt.where(StoreOrder.gym_id == scoped_gym_id)
         pending_stmt = pending_stmt.where(Payment.gym_id == scoped_gym_id)
         locker_stmt = locker_stmt.where(Locker.gym_id == scoped_gym_id)
         plan_stmt = plan_stmt.where(MembershipPlan.gym_id == scoped_gym_id)
 
-    revenue_this_month = Decimal(db.scalar(rev_stmt) or 0)
+    revenue_this_month = Decimal(db.scalar(rev_stmt) or 0) + Decimal(
+        db.scalar(store_rev_stmt) or 0
+    )
     pending_row = db.execute(pending_stmt).one()
     pending_payments_count = int(pending_row[0] or 0)
     pending_payments_amount = Decimal(pending_row[1] or 0)

@@ -264,7 +264,7 @@ def create_gym_admin(
 
     username = payload.username.strip()
     email = payload.email.lower().strip()
-    if db.scalar(select(User.id).where(User.username == username)) is not None:
+    if db.scalar(select(User.id).where(func.lower(User.username) == username.lower())) is not None:
         raise AppException(status.HTTP_409_CONFLICT, "Username already exists.", code="conflict")
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise AppException(status.HTTP_409_CONFLICT, "Email already exists.", code="conflict")
@@ -469,7 +469,7 @@ def provision_gym_from_request(
 
     username = payload.admin_username.strip()
     email = payload.admin_email.lower().strip()
-    if db.scalar(select(User.id).where(User.username == username)) is not None:
+    if db.scalar(select(User.id).where(func.lower(User.username) == username.lower())) is not None:
         raise AppException(status.HTTP_409_CONFLICT, "Username already exists.", code="conflict")
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise AppException(status.HTTP_409_CONFLICT, "Email already exists.", code="conflict")

@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  Activity,
   BarChart3,
   BellRing,
   Building2,
   CalendarCheck,
   ClipboardList,
   CreditCard,
+  Dumbbell,
   History,
   KeyRound,
   LayoutDashboard,
@@ -14,7 +16,9 @@ import {
   Menu,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   UserCheck,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -61,6 +65,7 @@ const GYM_ADMIN_GROUPS: NavGroup[] = [
     items: [
       { href: "/gym", label: "Dashboard", icon: LayoutDashboard },
       { href: "/gym/members", label: "Members", icon: Users },
+      { href: "/gym/trainers", label: "Trainers", icon: UserCog },
       { href: "/gym/attendance", label: "Attendance", icon: CalendarCheck },
       { href: "/gym/lockers", label: "Lockers", icon: KeyRound },
     ],
@@ -70,16 +75,28 @@ const GYM_ADMIN_GROUPS: NavGroup[] = [
     items: [
       { href: "/gym/plans", label: "Membership Plans", icon: ClipboardList },
       { href: "/gym/payments", label: "Payments & Overdue", icon: CreditCard },
+      { href: "/gym/store", label: "Supplements & POS", icon: ShoppingBag },
       { href: "/gym/reminders", label: "Reminders", icon: BellRing },
     ],
   },
   {
     section: "Insights & System",
     items: [
-      { href: "/gym/reports", label: "Reports & CSV", icon: BarChart3 },
+      { href: "/gym/reports", label: "Reports & Expenses", icon: BarChart3 },
       { href: "/gym/audit-logs", label: "Audit Logs", icon: History },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
+  },
+];
+
+const TRAINER_GROUPS: NavGroup[] = [
+  {
+    section: "Coaching Workspace",
+    items: [{ href: "/trainer", label: "Trainer Dashboard", icon: Dumbbell }],
+  },
+  {
+    section: "Account",
+    items: [{ href: "/settings", label: "Settings", icon: Settings }],
   },
 ];
 
@@ -88,6 +105,9 @@ const MEMBER_GROUPS: NavGroup[] = [
     section: "My Membership",
     items: [
       { href: "/member", label: "My Portal", icon: UserCheck },
+      { href: "/member/workouts", label: "Body Metrics & AI", icon: Activity },
+      { href: "/member/trainers", label: "Book Trainer", icon: UserCog },
+      { href: "/member/shop", label: "Supplements & Snacks", icon: ShoppingBag },
       { href: "/member/change-plan", label: "Change / Renew Plan", icon: ClipboardList },
       { href: "/gyms", label: "Browse Gyms", icon: Building2 },
     ],
@@ -224,14 +244,18 @@ export function AppShell({
       ? SUPER_ADMIN_GROUPS
       : user.role === "gym_admin"
         ? GYM_ADMIN_GROUPS
-        : MEMBER_GROUPS;
+        : user.role === "trainer"
+          ? TRAINER_GROUPS
+          : MEMBER_GROUPS;
 
   const roleBadgeLabel =
     user.role === "super_admin"
       ? "Super Admin"
       : user.role === "gym_admin"
         ? "Gym Admin"
-        : "Member";
+        : user.role === "trainer"
+          ? "Trainer"
+          : "Member";
 
   return (
     <div className="flex min-h-screen bg-background">

@@ -42,7 +42,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { MemberDetailRead, PaymentMethod, PaymentRead, PaymentStatus } from "@/lib/types";
+import type {
+  MemberDetailRead,
+  PaginatedResponse,
+  PaymentMethod,
+  PaymentRead,
+  PaymentStatus,
+  TrainerRead,
+} from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const paymentSchema = z.object({
@@ -71,6 +78,35 @@ export default function MemberDetailPage() {
     queryKey: ["member-detail", memberId],
     queryFn: () => apiRequest<MemberDetailRead>(`/members/${memberId}`),
     enabled: Number.isFinite(memberId),
+  });
+
+  const trainersQuery = useQuery({
+    queryKey: ["gym-trainers-list"],
+    queryFn: () =>
+      apiRequest<PaginatedResponse<TrainerRead>>("/trainers", {
+        params: { page: 1, page_size: 100 },
+      }),
+  });
+
+  const assignTrainerMutation = useMutation({
+    mutationFn: (trainerId: string) =>
+      apiRequest<MemberDetailRead>(`/members/${memberId}/assign-trainer`, {
+        method: "POST",
+        body: JSON.stringify({ trainer_id: trainerId ? Number(trainerId) : null }),
+      }),
+    onSuccess: (updated) => {
+      void queryClient.invalidateQueries({ queryKey: ["member-detail", memberId] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-members"] });
+      void queryClient.invalidateQueries({ queryKey: ["gym-trainers"] });
+      toast.success(
+        updated.assigned_trainer_name
+          ? `Assigned trainer ${updated.assigned_trainer_name}.`
+          : "Trainer unassigned."
+      );
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : "Failed to update trainer assignment");
+    },
   });
 
   const { register, handleSubmit, reset } = useForm<PaymentValues>({
@@ -286,6 +322,25 @@ export default function MemberDetailPage() {
                     </span>
                     <p className="font-medium">{formatDate(member.end_date)}</p>
                   </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-border/60">
+                  <Label htmlFor="detail-assign-trainer" className="text-xs text-muted-foreground">
+                    Assigned Personal Trainer
+                  </Label>
+                  <Select
+                    id="detail-assign-trainer"
+                    value={member.assigned_trainer_id ? String(member.assigned_trainer_id) : ""}
+                    disabled={assignTrainerMutation.isPending}
+                    onChange={(e) => assignTrainerMutation.mutate(e.target.value)}
+                  >
+                    <option value="">No trainer assigned</option>
+                    {(trainersQuery.data?.items ?? []).map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.full_name} — {t.specialty}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
 
                 {durationDays > 0 && (

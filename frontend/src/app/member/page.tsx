@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   AlertTriangle,
   Building2,
   Calendar,
@@ -15,7 +16,9 @@ import {
   Pencil,
   Phone,
   RefreshCw,
+  ShoppingBag,
   User,
+  UserCog,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -173,10 +176,24 @@ export default function MemberPortalPage() {
       title="Member Portal"
       subtitle="Your digital pass, billing ledger, locker assignment, and recent visits"
       actions={
-        <Link href="/member/change-plan" className={buttonVariants({ size: "sm" })}>
-          <RefreshCw className="h-4 w-4" />
-          Update / Renew Plan
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/member/workouts" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Activity className="h-4 w-4" />
+            AI &amp; Workout Log
+          </Link>
+          <Link href="/member/trainers" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <UserCog className="h-4 w-4" />
+            Book Trainer
+          </Link>
+          <Link href="/member/shop" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <ShoppingBag className="h-4 w-4" />
+            Supplements &amp; Snacks
+          </Link>
+          <Link href="/member/change-plan" className={buttonVariants({ size: "sm" })}>
+            <RefreshCw className="h-4 w-4" />
+            Update / Renew Plan
+          </Link>
+        </div>
       }
     >
       {profileQuery.isLoading || !member ? (
@@ -365,6 +382,41 @@ export default function MemberPortalPage() {
                 ) : (
                   <p className="text-sm text-muted-foreground">
                     No locker assigned yet. Ask your gym administrator to allocate one.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Assigned Coach */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                <div className="flex items-center gap-2">
+                  <UserCog className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-base">Personal Trainer</CardTitle>
+                </div>
+                <Link
+                  href="/member/trainers"
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  Book
+                </Link>
+              </CardHeader>
+              <CardContent>
+                {member.assigned_trainer_name ? (
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 p-3.5">
+                    <div>
+                      <p className="text-sm font-bold">{member.assigned_trainer_name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {member.assigned_trainer_specialty || "Assigned Coach"}
+                      </p>
+                    </div>
+                    <Badge variant="success" dot>
+                      Assigned
+                    </Badge>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No trainer assigned yet — browse &amp; book club coaches anytime.
                   </p>
                 )}
               </CardContent>

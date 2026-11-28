@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.dependencies import require_role
 from app.core.errors import AppException
 from app.db.session import get_db
+from app.models.coaching import Trainer, TrainerBooking
 from app.models.enums import PaymentStatus, UserRole
 from app.models.gym import Gym
 from app.models.locker import Locker
@@ -24,6 +25,7 @@ from app.schemas.member import (
 )
 from app.schemas.operations import (
     AttendanceRead,
+    InAppNotificationRead,
     InAppNotificationsResponse,
     NotificationMarkReadRequest,
 )
@@ -57,6 +59,7 @@ def _load_member_for_user(db: Session, user_id: int) -> Member | None:
             selectinload(Member.gym),
             selectinload(Member.membership_plan),
             selectinload(Member.locker),
+            selectinload(Member.assigned_trainer).selectinload(Trainer.user),
             selectinload(Member.payments).selectinload(Payment.gym),
         )
         .where(Member.user_id == user_id)
@@ -139,6 +142,7 @@ def change_my_plan(
     switching_gym = member.gym_id != gym.id
     if switching_gym:
         unassign_member_locker(db, member.id)
+        member.assigned_trainer_id = None
         member.gym_id = gym.id
         next_active = False
     else:
@@ -260,10 +264,53 @@ def get_my_notifications(
     db: Annotated[Session, Depends(get_db)],
     limit: int = Query(default=20, ge=1, le=50),
 ) -> InAppNotificationsResponse:
-    member = db.scalar(select(Member).where(Member.user_id == current_user.id))
+    member = db.scalar(
+        select(Member)
+        .options(selectinload(Member.user), selectinload(Member.gym))
+        .where(Member.user_id == current_user.id)
+    )
     if member is None:
         return InAppNotificationsResponse(unread_count=0, items=[])
-    return list_in_app_notifications(db, audience="member", member_id=member.id, limit=limit)
+
+    reminder_resp = list_in_app_notifications(
+        db, audience="member", member_id=member.id, limit=limit
+    )
+    booking_rows = list(
+        db.scalars(
+            select(TrainerBooking)
+            .options(selectinload(TrainerBooking.trainer).selectinload(Trainer.user))
+            .where(TrainerBooking.member_id == member.id)
+            .order_by(TrainerBooking.updated_at.desc())
+            .limit(10)
+        ).all()
+    )
+    booking_items = [
+        InAppNotificationRead(
+            id=-b.id,
+            reminder_type="booking_update",
+            member_id=member.id,
+            member_name=member.user.full_name,
+            gym_id=b.gym_id,
+            gym_name=member.gym.name if member.gym else "",
+            title=f"Trainer Session {b.status.value.title()}",
+            message=(
+                f"{b.trainer.user.full_name if b.trainer and b.trainer.user else 'Trainer'} · "
+                f"{b.session_date.isoformat()} at {b.start_time}"
+                + (f" — {b.trainer_notes}" if b.trainer_notes else "")
+            ),
+            is_read=b.is_read_by_member,
+            sent_at=b.updated_at,
+            action_href="/member/trainers",
+        )
+        for b in booking_rows
+    ]
+    combined = sorted(
+        [*reminder_resp.items, *booking_items], key=lambda item: item.sent_at, reverse=True
+    )[:limit]
+    unread_count = reminder_resp.unread_count + sum(
+        1 for b in booking_rows if not b.is_read_by_member
+    )
+    return InAppNotificationsResponse(unread_count=unread_count, items=combined)
 
 
 @router.post("/me/notifications/read", response_model=MessageResponse)
@@ -275,10 +322,26 @@ def mark_my_notifications_read(
     member = db.scalar(select(Member).where(Member.user_id == current_user.id))
     if member is None:
         return MessageResponse(message="No notifications to update.")
-    updated = mark_in_app_notifications_read(
-        db,
-        audience="member",
-        notification_id=payload.notification_id if payload else None,
-        member_id=member.id,
-    )
+    target_id = payload.notification_id if payload else None
+    updated = 0
+    if target_id is None or target_id > 0:
+        updated += mark_in_app_notifications_read(
+            db,
+            audience="member",
+            notification_id=target_id,
+            member_id=member.id,
+        )
+    if target_id is None or target_id < 0:
+        b_stmt = select(TrainerBooking).where(
+            TrainerBooking.member_id == member.id,
+            TrainerBooking.is_read_by_member.is_(False),
+        )
+        if target_id is not None and target_id < 0:
+            b_stmt = b_stmt.where(TrainerBooking.id == abs(target_id))
+        bookings = list(db.scalars(b_stmt).all())
+        for b in bookings:
+            b.is_read_by_member = True
+            db.add(b)
+            updated += 1
+        db.commit()
     return MessageResponse(message=f"Marked {updated} notification(s) as read.")

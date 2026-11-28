@@ -3,9 +3,16 @@ import {
   ACCESS_COOKIE_NAME,
   clearAuthCookies,
   getBackendBaseUrl,
+  verifySameOriginRequest,
 } from "@/lib/auth-server";
 
 export async function POST(request: NextRequest) {
+  if (!verifySameOriginRequest(request)) {
+    return NextResponse.json(
+      { detail: "Cross-origin request rejected.", code: "csrf_forbidden" },
+      { status: 403 }
+    );
+  }
   const accessToken = request.cookies.get(ACCESS_COOKIE_NAME)?.value;
   if (accessToken) {
     try {

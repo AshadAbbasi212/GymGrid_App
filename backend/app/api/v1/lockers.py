@@ -17,7 +17,14 @@ from app.models.locker import Locker
 from app.models.membership import Member
 from app.models.user import User
 from app.schemas.common import MessageResponse, PaginatedResponse
-from app.schemas.locker import LockerAssignRequest, LockerCreate, LockerRead, LockerUpdate
+from app.schemas.locker import (
+    LockerAssignRequest,
+    LockerBulkCreate,
+    LockerBulkCreateResponse,
+    LockerCreate,
+    LockerRead,
+    LockerUpdate,
+)
 from app.services.audit_service import record_audit_log
 from app.services.pagination import paginate_scalars
 from app.services.serializers import serialize_locker
@@ -127,6 +134,80 @@ def create_locker(
     )
     db.commit()
     return serialize_locker(_load_locker_or_404(db, locker.id))
+
+
+@router.post("/bulk", response_model=LockerBulkCreateResponse, status_code=status.HTTP_201_CREATED)
+def bulk_create_lockers(
+    payload: LockerBulkCreate,
+    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    db: Annotated[Session, Depends(get_db)],
+) -> LockerBulkCreateResponse:
+    target_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=payload.gym_id)
+    if target_gym_id is None:
+        raise AppException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "gym_id is required when creating lockers as super admin.",
+            code="gym_id_required",
+        )
+    if db.get(Gym, target_gym_id) is None:
+        raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
+
+    prefix = payload.prefix.strip()
+    end_number = payload.start_number + payload.count - 1
+    width = max(payload.zero_pad, len(str(end_number))) if payload.zero_pad > 0 else 0
+
+    existing_numbers = set(
+        db.scalars(select(Locker.locker_number).where(Locker.gym_id == target_gym_id)).all()
+    )
+
+    to_create: list[Locker] = []
+    skipped = 0
+    for num in range(payload.start_number, end_number + 1):
+        num_str = str(num).zfill(width) if width > 0 else str(num)
+        candidate = f"{prefix}{num_str}"[:20]
+        if candidate in existing_numbers:
+            skipped += 1
+            continue
+        existing_numbers.add(candidate)
+        to_create.append(Locker(gym_id=target_gym_id, locker_number=candidate, is_available=True))
+
+    if to_create:
+        db.add_all(to_create)
+        db.flush()
+        record_audit_log(
+            db,
+            actor=current_user,
+            gym_id=target_gym_id,
+            entity_type="locker",
+            entity_id=to_create[0].id,
+            action="create",
+            summary=(
+                f"Bulk created {len(to_create)} locker(s) "
+                f"({to_create[0].locker_number} to {to_create[-1].locker_number})"
+            ),
+            changes={
+                "created_count": len(to_create),
+                "skipped_count": skipped,
+                "first": to_create[0].locker_number,
+                "last": to_create[-1].locker_number,
+            },
+        )
+        db.commit()
+
+    return LockerBulkCreateResponse(
+        created_count=len(to_create),
+        skipped_count=skipped,
+        first_locker_number=to_create[0].locker_number if to_create else None,
+        last_locker_number=to_create[-1].locker_number if to_create else None,
+        message=(
+            f"Created {len(to_create)} locker(s)"
+            + (f" ({skipped} existing skipped)" if skipped else "")
+            + "."
+        ),
+        created_lockers=[
+            serialize_locker(_load_locker_or_404(db, loc.id)) for loc in to_create[:25]
+        ],
+    )
 
 
 @router.patch("/{locker_id}", response_model=LockerRead)

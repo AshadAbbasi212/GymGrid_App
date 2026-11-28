@@ -48,6 +48,7 @@ import type {
   MemberRead,
   MembershipPlanRead,
   PaginatedResponse,
+  TrainerRead,
 } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounce";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -71,6 +72,7 @@ const createMemberSchema = z.object({
   address: z.string().max(500),
   membership_plan_id: z.string(),
   locker_id: z.string(),
+  assigned_trainer_id: z.string(),
   start_date: z.string(),
   end_date: z.string(),
   payment_method: z.enum(["cash", "bank", "card"]),
@@ -131,6 +133,15 @@ function GymMembersContent() {
     enabled: createOpen,
   });
 
+  const trainersQuery = useQuery({
+    queryKey: ["gym-trainers-select"],
+    queryFn: () =>
+      apiRequest<PaginatedResponse<TrainerRead>>("/trainers", {
+        params: { page: 1, page_size: 100 },
+      }),
+    enabled: createOpen,
+  });
+
   const membersQuery = useQuery({
     queryKey: ["gym-members", debouncedSearch, statusFilter, planFilter, sortBy, page],
     queryFn: () =>
@@ -159,6 +170,7 @@ function GymMembersContent() {
       address: "",
       membership_plan_id: "",
       locker_id: "",
+      assigned_trainer_id: "",
       start_date: new Date().toISOString().slice(0, 10),
       end_date: "",
       payment_method: "cash",
@@ -194,6 +206,9 @@ function GymMembersContent() {
             ? Number(values.membership_plan_id)
             : null,
           locker_id: values.locker_id ? Number(values.locker_id) : null,
+          assigned_trainer_id: values.assigned_trainer_id
+            ? Number(values.assigned_trainer_id)
+            : null,
           start_date: values.start_date || null,
           end_date: values.end_date || null,
           is_active: values.payment_status === "paid",
@@ -668,6 +683,17 @@ function GymMembersContent() {
                 ))}
               </Select>
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="m-trainer">Assign Trainer (optional)</Label>
+            <Select id="m-trainer" {...createForm.register("assigned_trainer_id")}>
+              <option value="">No trainer assigned</option>
+              {(trainersQuery.data?.items ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.full_name} — {t.specialty}
+                </option>
+              ))}
+            </Select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
