@@ -36,6 +36,7 @@ class Settings(BaseSettings):
 
     EMAIL_BACKEND: str = "console"
     EMAIL_FROM: str = "noreply@gymgrid.local"
+    BREVO_API_KEY: str = ""
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 587
     SMTP_USER: str = ""

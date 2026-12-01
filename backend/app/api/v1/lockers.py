@@ -48,7 +48,7 @@ def _load_locker_or_404(db: Session, locker_id: int) -> Locker:
 
 @router.get("", response_model=PaginatedResponse[LockerRead])
 def list_lockers(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     is_available: bool | None = Query(default=None),
@@ -94,16 +94,10 @@ def list_lockers(
 @router.post("", response_model=LockerRead, status_code=status.HTTP_201_CREATED)
 def create_locker(
     payload: LockerCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> LockerRead:
     target_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=payload.gym_id)
-    if target_gym_id is None:
-        raise AppException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "gym_id is required when creating a locker as super admin.",
-            code="gym_id_required",
-        )
     if db.get(Gym, target_gym_id) is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
 
@@ -139,16 +133,10 @@ def create_locker(
 @router.post("/bulk", response_model=LockerBulkCreateResponse, status_code=status.HTTP_201_CREATED)
 def bulk_create_lockers(
     payload: LockerBulkCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> LockerBulkCreateResponse:
     target_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=payload.gym_id)
-    if target_gym_id is None:
-        raise AppException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "gym_id is required when creating lockers as super admin.",
-            code="gym_id_required",
-        )
     if db.get(Gym, target_gym_id) is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
 
@@ -214,7 +202,7 @@ def bulk_create_lockers(
 def update_locker(
     locker_id: int,
     payload: LockerUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> LockerRead:
     locker = _load_locker_or_404(db, locker_id)
@@ -254,7 +242,7 @@ def update_locker(
 def assign_locker(
     locker_id: int,
     payload: LockerAssignRequest,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> LockerRead:
     locker = _load_locker_or_404(db, locker_id)
@@ -310,7 +298,7 @@ def assign_locker(
 @router.post("/{locker_id}/unassign", response_model=LockerRead)
 def unassign_locker(
     locker_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> LockerRead:
     locker = _load_locker_or_404(db, locker_id)
@@ -344,7 +332,7 @@ def unassign_locker(
 @router.delete("/{locker_id}", response_model=MessageResponse)
 def delete_locker(
     locker_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     locker = _load_locker_or_404(db, locker_id)

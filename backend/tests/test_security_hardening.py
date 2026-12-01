@@ -48,7 +48,7 @@ def test_case_insensitive_username_uniqueness(client: TestClient, seeded_env: di
     dup = client.post(
         "/api/v1/auth/register",
         json={
-            "username": "SUPERADMIN",
+            "username": "ADMIN1",
             "email": "spoof@example.com",
             "password": "StrongPassword123!",
             "first_name": "Look",

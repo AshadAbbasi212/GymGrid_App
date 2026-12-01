@@ -168,17 +168,11 @@ def list_store_products(
 @router.post("/products", response_model=StoreProductRead, status_code=status.HTTP_201_CREATED)
 def create_store_product(
     payload: StoreProductCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
 ) -> StoreProductRead:
     scoped_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=gym_id)
-    if scoped_gym_id is None:
-        raise AppException(
-            status.HTTP_400_BAD_REQUEST,
-            "A gym must be specified when adding a store product.",
-            code="gym_id_required",
-        )
 
     product = StoreProduct(
         gym_id=scoped_gym_id,
@@ -208,7 +202,7 @@ def create_store_product(
 def update_store_product(
     product_id: int,
     payload: StoreProductUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> StoreProductRead:
     product = _load_product_or_404(db, product_id)
@@ -251,7 +245,7 @@ def update_store_product(
 @router.delete("/products/{product_id}", response_model=MessageResponse)
 def delete_store_product(
     product_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     product = _load_product_or_404(db, product_id)
@@ -353,8 +347,8 @@ def create_store_order(
         if target_member is None:
             raise AppException(
                 status.HTTP_404_NOT_FOUND,
-                "Please select a gym membership before buying items.",
-                code="member_not_onboarded",
+                "Member profile not found. Ask your gym admin to add you to a gym.",
+                code="member_not_found",
             )
         if target_member.gym_id != product.gym_id:
             raise AppException(
@@ -460,7 +454,7 @@ def create_store_order(
 def update_store_order(
     order_id: int,
     payload: StoreOrderUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> StoreOrderRead:
     order = _load_order_or_404(db, order_id)

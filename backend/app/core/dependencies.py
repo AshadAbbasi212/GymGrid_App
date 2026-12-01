@@ -94,7 +94,7 @@ def get_gym_admin_gym_id(user: User, db: Session) -> int:
     if gym_id is None:
         raise AppException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Gym admin account is not assigned to any gym.",
+            detail="Gym admin account has not created a gym yet.",
             code="gym_admin_unassigned",
         )
     return gym_id
@@ -104,9 +104,7 @@ def resolve_scoped_gym_id(
     user: User,
     db: Session,
     requested_gym_id: int | None = None,
-) -> int | None:
-    if user.role == UserRole.SUPER_ADMIN:
-        return requested_gym_id
+) -> int:
     if user.role == UserRole.GYM_ADMIN:
         admin_gym_id = get_gym_admin_gym_id(user, db)
         if requested_gym_id is not None and requested_gym_id != admin_gym_id:
@@ -124,8 +122,6 @@ def resolve_scoped_gym_id(
 
 
 def assert_gym_access(user: User, db: Session, target_gym_id: int) -> None:
-    if user.role == UserRole.SUPER_ADMIN:
-        return
     if user.role == UserRole.GYM_ADMIN:
         admin_gym_id = get_gym_admin_gym_id(user, db)
         if admin_gym_id != target_gym_id:

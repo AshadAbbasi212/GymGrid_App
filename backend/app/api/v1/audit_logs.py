@@ -18,7 +18,7 @@ router = APIRouter(prefix="/audit-logs", tags=["Audit Logs"])
 
 @router.get("", response_model=PaginatedResponse[AuditLogRead])
 def list_audit_logs(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     entity_type: str | None = Query(default=None),

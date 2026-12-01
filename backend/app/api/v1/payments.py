@@ -50,7 +50,7 @@ def _load_payment_or_404(db: Session, payment_id: int) -> Payment:
 
 @router.get("/overdue", response_model=PaginatedResponse[OverdueFeeRead])
 def list_overdue_fees(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     search: str | None = Query(default=None),
@@ -152,7 +152,7 @@ def list_overdue_fees(
 
 @router.get("", response_model=PaginatedResponse[PaymentRead])
 def list_payments(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     member_id: int | None = Query(default=None),
@@ -224,7 +224,7 @@ def list_payments(
 @router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
 def create_payment(
     payload: PaymentCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> PaymentRead:
     member = db.scalar(
@@ -273,7 +273,7 @@ def create_payment(
 @router.get("/{payment_id}", response_model=PaymentRead)
 def get_payment(
     payment_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> PaymentRead:
     payment = _load_payment_or_404(db, payment_id)
@@ -285,7 +285,7 @@ def get_payment(
 def update_payment(
     payment_id: int,
     payload: PaymentUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> PaymentRead:
     payment = _load_payment_or_404(db, payment_id)

@@ -19,6 +19,3 @@ class DashboardStatsRead(BaseModel):
     available_lockers: int
     occupied_lockers: int
     total_plans: int
-    total_gyms: int | None = None
-    total_gym_admins: int | None = None
-    pending_gym_requests: int | None = None

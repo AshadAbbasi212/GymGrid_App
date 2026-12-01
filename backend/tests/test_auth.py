@@ -16,7 +16,8 @@ def test_register_login_refresh_and_me(client: TestClient) -> None:
     )
     assert reg_resp.status_code == 201, reg_resp.text
     data = reg_resp.json()
-    assert data["user"]["role"] == "member"
+    assert data["user"]["role"] == "gym_admin"
+    assert data["user"]["gym_id"] is None
     assert data["access_token"]
     assert data["refresh_token"]
 

@@ -1,3 +1,4 @@
+# from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import jwt
@@ -5,33 +6,38 @@ from fastapi import APIRouter, Body, Depends, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+# from sqlalchemy import or_
+# from app.core.config import settings
 from app.core.dependencies import get_current_user
 from app.core.errors import AppException
 from app.core.rate_limit import rate_limit
 from app.core.security import (
-    create_password_reset_token,
     decode_token,
+    # generate_numeric_otp,
     hash_password,
+    # hash_reset_otp,
     verify_password,
+    # verify_reset_otp,
 )
 from app.db.session import get_db
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest,
-    ForgotPasswordRequest,
+    # ForgotPasswordRequest,
+    # ForgotPasswordResponse,
     LoginRequest,
     ProfileUpdateRequest,
     RefreshRequest,
     RegisterRequest,
-    ResetPasswordRequest,
+    # ResetPasswordRequest,
     TokenResponse,
     UserRead,
 )
 from app.schemas.common import MessageResponse
 from app.services.auth_service import authenticate_user, build_token_response
-from app.services.email_service import get_email_backend
+
+# from app.services.email_service import get_email_backend
 from app.services.serializers import serialize_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -69,7 +75,7 @@ def register(
         hashed_password=hash_password(payload.password),
         first_name=payload.first_name.strip(),
         last_name=payload.last_name.strip(),
-        role=UserRole.MEMBER,
+        role=UserRole.GYM_ADMIN,
         phone=payload.phone.strip(),
         address=payload.address.strip(),
         is_active=True,
@@ -198,65 +204,156 @@ def change_password(
     return MessageResponse(message="Password changed successfully. Please sign in again.")
 
 
-@router.post(
-    "/forgot-password",
-    response_model=MessageResponse,
-    dependencies=[Depends(rate_limit("auth_forgot_password", max_requests=5, window_seconds=60))],
-)
-def forgot_password(
-    payload: ForgotPasswordRequest,
-    db: Annotated[Session, Depends(get_db)],
-) -> MessageResponse:
-    email = payload.email.lower().strip()
-    user = db.scalar(select(User).where(User.email == email))
-    if user is not None and user.is_active:
-        token = create_password_reset_token(user.id, user.token_version)
-        reset_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/reset-password?token={token}"
-        get_email_backend().send_email(
-            to=user.email,
-            subject="GymGrid Password Reset Request",
-            body=(
-                f"Hi {user.full_name},\n\n"
-                f"Use the link below to reset your GymGrid password (expires in "
-                f"{settings.PASSWORD_RESET_EXPIRE_MINUTES} minutes):\n{reset_url}\n\n"
-                "If you did not request this, you can safely ignore this email."
-            ),
-        )
-    return MessageResponse(
-        message="If an account matches that email address, a password reset link has been sent."
-    )
-
-
-@router.post(
-    "/reset-password",
-    response_model=MessageResponse,
-    dependencies=[Depends(rate_limit("auth_reset_password", max_requests=10, window_seconds=60))],
-)
-def reset_password(
-    payload: ResetPasswordRequest,
-    db: Annotated[Session, Depends(get_db)],
-) -> MessageResponse:
-    try:
-        decoded = decode_token(payload.token, expected_type="password_reset")
-        user_id = int(decoded["sub"])
-        token_version = int(decoded["tv"])
-    except (jwt.PyJWTError, KeyError, ValueError) as exc:
-        raise AppException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired password reset token.",
-            code="invalid_reset_token",
-        ) from exc
-
-    user = db.get(User, user_id)
-    if user is None or not user.is_active or user.token_version != token_version:
-        raise AppException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Password reset link has expired or already been used.",
-            code="invalid_reset_token",
-        )
-
-    user.hashed_password = hash_password(payload.new_password)
-    user.token_version += 1
-    db.add(user)
-    db.commit()
-    return MessageResponse(message="Password has been reset successfully. You may now sign in.")
+# Temporarily disabled until a production sender email is configured.
+# @router.post(
+#     "/forgot-password",
+#     response_model=ForgotPasswordResponse,
+#     dependencies=[
+#         Depends(rate_limit("auth_forgot_password", max_requests=10, window_seconds=60))
+#     ],
+# )
+# def forgot_password(
+#     payload: ForgotPasswordRequest,
+#     db: Annotated[Session, Depends(get_db)],
+# ) -> ForgotPasswordResponse:
+#     identifier = payload.email.lower().strip()
+#     user = db.scalar(
+#         select(User).where(
+#             or_(
+#                 func.lower(User.email) == identifier,
+#                 func.lower(User.username) == identifier,
+#             )
+#         )
+#     )
+#     dev_token: str | None = None
+#     if user is not None and user.is_active:
+#         otp_code = generate_numeric_otp(5)
+#         user.reset_otp_hash = hash_reset_otp(user.id, otp_code)
+#         user.reset_otp_expires_at = datetime.now(UTC) + timedelta(
+#             minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES
+#         )
+#         user.reset_otp_attempts = 0
+#         db.add(user)
+#         db.commit()
+#
+#         if settings.EMAIL_BACKEND.lower() == "console" or settings.ENVIRONMENT != "production":
+#             dev_token = otp_code
+#         get_email_backend().send_email(
+#             to=user.email,
+#             subject="GymGrid Password Reset Code",
+#             body=(
+#                 f"Hi {user.full_name},\n\n"
+#                 f"Your 5-digit GymGrid password reset code is:\n\n"
+#                 f"{otp_code}\n\n"
+#                 f"This code expires in {settings.PASSWORD_RESET_EXPIRE_MINUTES} minutes. "
+#                 "Enter it in the GymGrid app to set a new password.\n\n"
+#                 "If you did not request this, you can safely ignore this email."
+#             ),
+#         )
+#     return ForgotPasswordResponse(
+#         message=(
+#             "If an account matches that email or username, "
+#             "a 5-digit reset code has been sent."
+#         ),
+#         reset_token=dev_token,
+#     )
+#
+#
+# @router.post(
+#     "/reset-password",
+#     response_model=MessageResponse,
+#     dependencies=[Depends(rate_limit("auth_reset_password", max_requests=10, window_seconds=60))],
+# )
+# def reset_password(
+#     payload: ResetPasswordRequest,
+#     db: Annotated[Session, Depends(get_db)],
+# ) -> MessageResponse:
+#     code = payload.token.strip()
+#     now = datetime.now(UTC)
+#     user: User | None = None
+#
+#     if "." in code and code.count(".") == 2:
+#         try:
+#             decoded = decode_token(code, expected_type="password_reset")
+#             user_id = int(decoded["sub"])
+#             token_version = int(decoded["tv"])
+#         except (jwt.PyJWTError, KeyError, ValueError) as exc:
+#             raise AppException(
+#                 status_code=status.HTTP_400_BAD_REQUEST,
+#                 detail="Invalid or expired password reset code.",
+#                 code="invalid_reset_token",
+#             ) from exc
+#
+#         user = db.get(User, user_id)
+#         if user is None or not user.is_active or user.token_version != token_version:
+#             raise AppException(
+#                 status_code=status.HTTP_400_BAD_REQUEST,
+#                 detail="Password reset code has expired or already been used.",
+#                 code="invalid_reset_token",
+#             )
+#     else:
+#         if payload.email and payload.email.strip():
+#             ident = payload.email.lower().strip()
+#             candidate = db.scalar(
+#                 select(User).where(
+#                     or_(func.lower(User.email) == ident, func.lower(User.username) == ident)
+#                 )
+#             )
+#             if candidate is not None and candidate.is_active and candidate.reset_otp_hash:
+#                 exp = candidate.reset_otp_expires_at
+#                 if exp is not None and exp.tzinfo is None:
+#                     exp = exp.replace(tzinfo=UTC)
+#                 if exp is None or exp < now or candidate.reset_otp_attempts >= 5:
+#                     candidate.reset_otp_hash = None
+#                     candidate.reset_otp_expires_at = None
+#                     db.add(candidate)
+#                     db.commit()
+#                     raise AppException(
+#                         status_code=status.HTTP_400_BAD_REQUEST,
+#                         detail="Reset code has expired. Please request a new 5-digit code.",
+#                         code="invalid_reset_token",
+#                     )
+#                 if verify_reset_otp(candidate.id, code, candidate.reset_otp_hash):
+#                     user = candidate
+#                 else:
+#                     candidate.reset_otp_attempts += 1
+#                     if candidate.reset_otp_attempts >= 5:
+#                         candidate.reset_otp_hash = None
+#                         candidate.reset_otp_expires_at = None
+#                     db.add(candidate)
+#                     db.commit()
+#         else:
+#             candidates = list(
+#                 db.scalars(
+#                     select(User).where(
+#                         User.is_active.is_(True),
+#                         User.reset_otp_hash.is_not(None),
+#                     )
+#                 ).all()
+#             )
+#             for candidate in candidates:
+#                 exp = candidate.reset_otp_expires_at
+#                 if exp is not None and exp.tzinfo is None:
+#                     exp = exp.replace(tzinfo=UTC)
+#                 if exp is not None and exp >= now and candidate.reset_otp_attempts < 5:
+#                     if candidate.reset_otp_hash and verify_reset_otp(
+#                         candidate.id, code, candidate.reset_otp_hash
+#                     ):
+#                         user = candidate
+#                         break
+#
+#         if user is None:
+#             raise AppException(
+#                 status_code=status.HTTP_400_BAD_REQUEST,
+#                 detail="Invalid or expired 5-digit reset code.",
+#                 code="invalid_reset_token",
+#             )
+#
+#     user.hashed_password = hash_password(payload.new_password)
+#     user.token_version += 1
+#     user.reset_otp_hash = None
+#     user.reset_otp_expires_at = None
+#     user.reset_otp_attempts = 0
+#     db.add(user)
+#     db.commit()
+#     return MessageResponse(message="Password has been reset successfully. You may now sign in.")

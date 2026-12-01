@@ -6,7 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.rate_limit import limiter
-from app.core.security import create_password_reset_token
+
+# from app.core.security import create_password_reset_token
 from app.models.enums import PaymentMethod, PaymentStatus
 from app.models.locker import Locker
 from app.models.payment import Payment
@@ -65,39 +66,46 @@ def test_same_gym_plan_change_preserves_active_and_pending_filter(
         "/api/v1/member/me/change-plan",
         headers=member1_headers,
         json={
-            "gym_id": seeded_env["gym1"].id,
             "membership_plan_id": p2.json()["id"],
             "payment_method": "cash",
         },
     )
     assert switch.status_code == 200
     assert switch.json()["is_active"] is True
+    assert switch.json()["gym_id"] == seeded_env["gym1"].id
 
-    # Self-onboarded member awaiting payment appears under pending_activation filter
-    reg = client.post(
-        "/api/v1/auth/register",
+    # Cross-gym plan change is rejected
+    assert (
+        client.post(
+            "/api/v1/member/me/change-plan",
+            headers=member1_headers,
+            json={
+                "membership_plan_id": seeded_env["plan2"].id,
+                "payment_method": "cash",
+            },
+        ).status_code
+        == 400
+    )
+
+    # Admin-added member awaiting payment appears under pending_activation filter
+    created_pending = client.post(
+        "/api/v1/members",
+        headers=admin1_headers,
         json={
             "username": "pending_pat",
             "email": "pending.pat@example.com",
             "password": "Password123!",
             "first_name": "Pending",
             "last_name": "Pat",
-        },
-    )
-    assert reg.status_code == 201
-    pat_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
-    ob = client.post(
-        "/api/v1/member/me/onboard",
-        headers=pat_headers,
-        json={
-            "gym_id": seeded_env["gym1"].id,
-            "membership_plan_id": seeded_env["plan1"].id,
             "phone": "555-0001",
             "address": "10 Pending St",
+            "membership_plan_id": seeded_env["plan1"].id,
+            "is_active": False,
             "payment_method": "cash",
+            "payment_status": "pending",
         },
     )
-    assert ob.status_code == 201
+    assert created_pending.status_code == 201
     pending_list = client.get("/api/v1/members?status=pending_activation", headers=admin1_headers)
     assert pending_list.status_code == 200
     assert any(item["username"] == "pending_pat" for item in pending_list.json()["items"])
@@ -132,57 +140,46 @@ def test_historical_payment_edit_does_not_flip_member_active_state(
     assert member1.is_active is True
 
 
-def test_provision_gym_request_currency_attendance_summary_and_audits(
+def test_admin_gym_creation_currency_attendance_summary_and_audits(
     client: TestClient, seeded_env: dict
 ) -> None:
-    req = client.post(
-        "/api/v1/public/gym-requests",
+    reg = client.post(
+        "/api/v1/auth/register",
         json={
-            "name": "Karachi Barbell",
+            "username": "kb_admin",
             "email": "kb@example.com",
+            "password": "Password123!",
+            "first_name": "Bilal",
+            "last_name": "Khan",
             "phone": "555-4444",
-            "message": "Want to onboard our club.",
         },
     )
-    assert req.status_code == 201
-    req_id = req.json()["id"]
+    assert reg.status_code == 201
+    kb_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
-    super_headers = login_and_get_headers(client, "superadmin", seeded_env["password"])
-    prov = client.post(
-        f"/api/v1/gym-requests/{req_id}/provision",
-        headers=super_headers,
+    created_gym = client.post(
+        "/api/v1/gyms",
+        headers=kb_headers,
         json={
-            "gym_name": "Karachi Barbell Club",
-            "gym_address": "Clifton Block 5",
-            "gym_contact_number": "555-4444",
+            "name": "Karachi Barbell Club",
+            "address": "Clifton Block 5",
+            "contact_number": "555-4444",
             "currency": "pkr",
-            "admin_username": "kb_admin",
-            "admin_email": "kb@example.com",
-            "admin_password": "Password123!",
-            "admin_first_name": "Bilal",
-            "admin_last_name": "Khan",
-            "admin_phone": "555-4444",
         },
     )
-    assert prov.status_code == 201, prov.text
-    assert prov.json()["gym"]["currency"] == "PKR"
-    assert prov.json()["request"]["status"] == "approved"
+    assert created_gym.status_code == 201, created_gym.text
+    assert created_gym.json()["currency"] == "PKR"
 
-    # Re-provisioning an approved request returns 409
+    # Creating a second gym for the same admin is rejected
     assert (
         client.post(
-            f"/api/v1/gym-requests/{req_id}/provision",
-            headers=super_headers,
+            "/api/v1/gyms",
+            headers=kb_headers,
             json={
-                "gym_name": "Duplicate",
-                "gym_address": "Elsewhere",
-                "gym_contact_number": "555-0000",
+                "name": "Duplicate",
+                "address": "Elsewhere",
+                "contact_number": "555-0000",
                 "currency": "USD",
-                "admin_username": "dup_kb",
-                "admin_email": "dupkb@example.com",
-                "admin_password": "Password123!",
-                "admin_first_name": "Dup",
-                "admin_last_name": "Admin",
             },
         ).status_code
         == 409
@@ -223,29 +220,30 @@ def test_forgot_and_reset_password_and_rate_limiter(
     user = db_session.scalar(select(User).where(User.username == "member1"))
     assert user is not None
 
-    forgot = client.post(
-        "/api/v1/auth/forgot-password",
-        json={"email": "unknown-nonexistent@example.com"},
-    )
-    assert forgot.status_code == 200
-
-    token = create_password_reset_token(user.id, user.token_version)
-    reset = client.post(
-        "/api/v1/auth/reset-password",
-        json={"token": token, "new_password": "BrandNewPassword123!"},
-    )
-    assert reset.status_code == 200
-
-    # Token is single-use because token_version incremented
-    replay = client.post(
-        "/api/v1/auth/reset-password",
-        json={"token": token, "new_password": "AnotherPassword123!"},
-    )
-    assert replay.status_code == 400
-
-    # New password authenticates cleanly
-    headers = login_and_get_headers(client, "member1", "BrandNewPassword123!")
-    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    # Forgot password endpoints temporarily commented out; skip reset assertions
+    # forgot = client.post(
+    #     "/api/v1/auth/forgot-password",
+    #     json={"email": "unknown-nonexistent@example.com"},
+    # )
+    # assert forgot.status_code == 200
+    #
+    # token = create_password_reset_token(user.id, user.token_version)
+    # reset = client.post(
+    #     "/api/v1/auth/reset-password",
+    #     json={"token": token, "new_password": "BrandNewPassword123!"},
+    # )
+    # assert reset.status_code == 200
+    #
+    # # Token is single-use because token_version incremented
+    # replay = client.post(
+    #     "/api/v1/auth/reset-password",
+    #     json={"token": token, "new_password": "AnotherPassword123!"},
+    # )
+    # assert replay.status_code == 400
+    #
+    # # New password authenticates cleanly
+    # headers = login_and_get_headers(client, "member1", "BrandNewPassword123!")
+    # assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
 
     # Direct sliding-window limiter check
     limiter.clear()

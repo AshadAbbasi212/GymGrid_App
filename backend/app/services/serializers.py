@@ -11,7 +11,6 @@ from app.models.membership import Member, MembershipPlan
 from app.models.payment import Payment
 from app.models.user import User
 from app.schemas.auth import UserRead
-from app.schemas.gym import GymAdminRead
 from app.schemas.locker import LockerRead
 from app.schemas.member import MemberDetailRead, MemberRead
 from app.schemas.payment import PaymentRead
@@ -87,23 +86,6 @@ def serialize_user(user: User, db: Session | None = None) -> UserRead:
         member_id=member_id,
         trainer_id=trainer_id,
         created_at=user.created_at,
-    )
-
-
-def serialize_gym_admin(admin: GymAdmin) -> GymAdminRead:
-    return GymAdminRead(
-        id=admin.id,
-        user_id=admin.user_id,
-        gym_id=admin.gym_id,
-        gym_name=admin.gym.name,
-        username=admin.user.username,
-        email=admin.user.email,
-        first_name=admin.user.first_name,
-        last_name=admin.user.last_name,
-        full_name=admin.user.full_name,
-        phone=admin.user.phone,
-        is_active=admin.user.is_active,
-        created_at=admin.created_at,
     )
 
 

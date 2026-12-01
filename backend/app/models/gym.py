@@ -2,11 +2,9 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.enums import RequestStatus
 
 if TYPE_CHECKING:
     from app.models.locker import Locker
@@ -70,25 +68,3 @@ class GymAdmin(Base):
 
     user: Mapped["User"] = relationship(back_populates="gym_admin_profile")
     gym: Mapped["Gym"] = relationship(back_populates="admins")
-
-
-class GymRequest(Base):
-    __tablename__ = "gym_requests"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
-    email: Mapped[str] = mapped_column(String(254), nullable=False)
-    phone: Mapped[str] = mapped_column(String(20), nullable=False)
-    message: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[RequestStatus] = mapped_column(
-        SAEnum(RequestStatus, values_callable=lambda x: [e.value for e in x], native_enum=False),
-        default=RequestStatus.PENDING,
-        nullable=False,
-        index=True,
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, nullable=False
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
-    )

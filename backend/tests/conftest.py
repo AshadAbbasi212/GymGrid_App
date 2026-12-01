@@ -77,18 +77,9 @@ def seeded_env(db_session: Session) -> dict:
     today = datetime.now(UTC).date()
     pwd = hash_password("Password123!")
 
-    super_admin = User(
-        username="superadmin",
-        email="super@example.com",
-        hashed_password=pwd,
-        first_name="Super",
-        last_name="Admin",
-        role=UserRole.SUPER_ADMIN,
-        is_active=True,
-    )
     gym1 = Gym(name="Alpha Gym", address="101 Alpha Rd", contact_number="111-111-1111")
     gym2 = Gym(name="Beta Gym", address="202 Beta Ave", contact_number="222-222-2222")
-    db_session.add_all([super_admin, gym1, gym2])
+    db_session.add_all([gym1, gym2])
     db_session.flush()
 
     admin1_user = User(
@@ -203,7 +194,6 @@ def seeded_env(db_session: Session) -> dict:
 
     return {
         "password": "Password123!",
-        "super_admin": super_admin,
         "gym1": gym1,
         "gym2": gym2,
         "admin1_user": admin1_user,

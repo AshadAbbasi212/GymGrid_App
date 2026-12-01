@@ -6,12 +6,22 @@ from tests.conftest import login_and_get_headers
 
 
 def test_world_currencies_accepted_for_gyms(client: TestClient, seeded_env: dict) -> None:
-    super_headers = login_and_get_headers(client, "superadmin", seeded_env["password"])
-
     for code in ("JPY", "SAR", "CHF", "BRL", "PKR"):
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": f"admin_{code.lower()}",
+                "email": f"admin.{code.lower()}@example.com",
+                "password": "Password123!",
+                "first_name": "Studio",
+                "last_name": code,
+            },
+        )
+        assert reg.status_code == 201, reg.text
+        headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
         res = client.post(
             "/api/v1/gyms",
-            headers=super_headers,
+            headers=headers,
             json={
                 "name": f"Studio {code}",
                 "address": "100 Global Blvd",

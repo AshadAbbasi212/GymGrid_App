@@ -57,16 +57,7 @@ class MemberAssignPlanRequest(BaseModel):
     payment_status: PaymentStatus = PaymentStatus.PENDING
 
 
-class MemberOnboardRequest(BaseModel):
-    gym_id: int
-    membership_plan_id: int
-    phone: str = Field(min_length=5, max_length=20)
-    address: str = Field(min_length=3, max_length=500)
-    payment_method: PaymentMethod = PaymentMethod.CASH
-
-
 class MemberChangePlanRequest(BaseModel):
-    gym_id: int
     membership_plan_id: int
     payment_method: PaymentMethod = PaymentMethod.CASH
 

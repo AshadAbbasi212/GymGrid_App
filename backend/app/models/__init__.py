@@ -15,11 +15,10 @@ from app.models.enums import (
     PaymentStatus,
     ProductCategory,
     ReminderType,
-    RequestStatus,
     StoreOrderStatus,
     UserRole,
 )
-from app.models.gym import Gym, GymAdmin, GymRequest
+from app.models.gym import Gym, GymAdmin
 from app.models.locker import Locker
 from app.models.membership import Member, MembershipPlan
 from app.models.operations import AttendanceRecord, AuditLog, ReminderLog
@@ -30,7 +29,6 @@ __all__ = [
     "UserRole",
     "PaymentMethod",
     "PaymentStatus",
-    "RequestStatus",
     "ReminderType",
     "ExpenseCategory",
     "ProductCategory",
@@ -41,7 +39,6 @@ __all__ = [
     "User",
     "Gym",
     "GymAdmin",
-    "GymRequest",
     "MembershipPlan",
     "Member",
     "Payment",

@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.dependencies import require_role, resolve_scoped_gym_id
 from app.db.session import get_db
 from app.models.commerce import StoreOrder
-from app.models.enums import PaymentStatus, RequestStatus, StoreOrderStatus, UserRole
-from app.models.gym import Gym, GymAdmin, GymRequest
+from app.models.enums import PaymentStatus, StoreOrderStatus, UserRole
+from app.models.gym import Gym
 from app.models.locker import Locker
 from app.models.membership import Member, MembershipPlan
 from app.models.payment import Payment
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 @router.get("/stats", response_model=DashboardStatsRead)
 def get_dashboard_stats(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
 ) -> DashboardStatsRead:
@@ -111,24 +111,7 @@ def get_dashboard_stats(
     occupied_lockers = total_lockers - available_lockers
     total_plans = int(db.scalar(plan_stmt) or 0)
 
-    total_gyms = None
-    total_gym_admins = None
-    pending_gym_requests = None
-    if current_user.role == UserRole.SUPER_ADMIN:
-        total_gyms = int(db.scalar(select(func.count(Gym.id))) or 0)
-        total_gym_admins = int(db.scalar(select(func.count(GymAdmin.id))) or 0)
-        pending_gym_requests = int(
-            db.scalar(
-                select(func.count(GymRequest.id)).where(
-                    GymRequest.status == RequestStatus.PENDING
-                )
-            )
-            or 0
-        )
-
-    currency = "USD"
-    if scoped_gym_id is not None:
-        currency = db.scalar(select(Gym.currency).where(Gym.id == scoped_gym_id)) or "USD"
+    currency = db.scalar(select(Gym.currency).where(Gym.id == scoped_gym_id)) or "USD"
 
     return DashboardStatsRead(
         total_members=len(members),
@@ -146,7 +129,4 @@ def get_dashboard_stats(
         available_lockers=available_lockers,
         occupied_lockers=occupied_lockers,
         total_plans=total_plans,
-        total_gyms=total_gyms,
-        total_gym_admins=total_gym_admins,
-        pending_gym_requests=pending_gym_requests,
     )

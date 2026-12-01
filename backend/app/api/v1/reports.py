@@ -262,7 +262,7 @@ def _build_monthly_report(db: Session, scoped_gym_id: int | None, months: int) -
 
 @router.get("/monthly", response_model=MonthlyReportRead)
 def get_monthly_report(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     months: int = Query(default=6, ge=1, le=24),
@@ -273,7 +273,7 @@ def get_monthly_report(
 
 @router.get("/expenses", response_model=PaginatedResponse[GymExpenseRead])
 def list_gym_expenses(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     category: ExpenseCategory | None = Query(default=None),
@@ -313,17 +313,11 @@ def list_gym_expenses(
 @router.post("/expenses", response_model=GymExpenseRead, status_code=status.HTTP_201_CREATED)
 def create_gym_expense(
     payload: GymExpenseCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
 ) -> GymExpenseRead:
     scoped_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=gym_id)
-    if scoped_gym_id is None:
-        raise AppException(
-            status.HTTP_400_BAD_REQUEST,
-            "A gym must be specified when recording an expense.",
-            code="gym_id_required",
-        )
 
     expense = GymExpense(
         gym_id=scoped_gym_id,
@@ -362,7 +356,7 @@ def create_gym_expense(
 def update_gym_expense(
     expense_id: int,
     payload: GymExpenseUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> GymExpenseRead:
     expense = _load_expense_or_404(db, expense_id)
@@ -402,7 +396,7 @@ def update_gym_expense(
 @router.delete("/expenses/{expense_id}", response_model=MessageResponse)
 def delete_gym_expense(
     expense_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     expense = _load_expense_or_404(db, expense_id)
@@ -425,7 +419,7 @@ def delete_gym_expense(
 
 @router.get("/export/revenue.csv")
 def export_revenue_csv(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     months: int = Query(default=12, ge=1, le=24),
@@ -480,7 +474,7 @@ def export_revenue_csv(
 
 @router.get("/export/expenses.csv")
 def export_expenses_csv(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
 ) -> Response:
@@ -522,7 +516,7 @@ def export_expenses_csv(
 
 @router.get("/export/members.csv")
 def export_members_csv(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
 ) -> Response:

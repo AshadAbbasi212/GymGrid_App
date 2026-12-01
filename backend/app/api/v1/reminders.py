@@ -29,7 +29,7 @@ router = APIRouter(prefix="/reminders", tags=["Reminders"])
 
 @router.get("", response_model=PaginatedResponse[ReminderLogRead])
 def list_reminders(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     reminder_type: ReminderType | None = Query(default=None),
@@ -87,7 +87,7 @@ def list_reminders(
 
 @router.post("/run", response_model=ReminderRunSummary)
 def trigger_reminders_now(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
 ) -> ReminderRunSummary:
@@ -97,7 +97,7 @@ def trigger_reminders_now(
 
 @router.get("/notifications", response_model=InAppNotificationsResponse)
 def get_admin_notifications(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     limit: int = Query(default=20, ge=1, le=50),
@@ -108,7 +108,7 @@ def get_admin_notifications(
 
 @router.post("/notifications/read", response_model=MessageResponse)
 def mark_admin_notifications_read(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     payload: Annotated[NotificationMarkReadRequest | None, Body()] = None,
     gym_id: int | None = Query(default=None),

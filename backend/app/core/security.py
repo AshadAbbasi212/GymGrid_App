@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -104,3 +107,20 @@ def decode_token(
     if payload.get("type") != expected_type:
         raise jwt.InvalidTokenError("Unexpected token type")
     return dict(payload)
+
+
+def generate_numeric_otp(length: int = 5) -> str:
+    """Generate a cryptographically random zero-padded numeric OTP code."""
+    return f"{secrets.randbelow(10**length):0{length}d}"
+
+
+def hash_reset_otp(user_id: int, code: str) -> str:
+    """Hash a numeric reset OTP bound to the user ID using HMAC-SHA256."""
+    msg = f"{user_id}:{code.strip()}".encode()
+    return hmac.new(settings.JWT_SECRET_KEY.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def verify_reset_otp(user_id: int, code: str, expected_hash: str) -> bool:
+    """Constant-time verification of a numeric reset OTP against its stored HMAC."""
+    candidate = hash_reset_otp(user_id, code)
+    return hmac.compare_digest(candidate, expected_hash)

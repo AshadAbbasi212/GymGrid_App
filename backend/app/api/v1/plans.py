@@ -12,6 +12,7 @@ from app.core.dependencies import (
 )
 from app.core.errors import AppException
 from app.db.session import get_db
+from app.models.coaching import Trainer
 from app.models.enums import UserRole
 from app.models.gym import Gym
 from app.models.membership import Member, MembershipPlan
@@ -41,19 +42,36 @@ def list_plans(
 ) -> PaginatedResponse[MembershipPlanRead]:
     stmt = select(MembershipPlan).options(selectinload(MembershipPlan.gym))
 
-    if current_user.role in (UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN):
+    if current_user.role == UserRole.GYM_ADMIN:
         scoped_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=gym_id)
-        if scoped_gym_id is not None:
-            stmt = stmt.where(MembershipPlan.gym_id == scoped_gym_id)
+        stmt = stmt.where(MembershipPlan.gym_id == scoped_gym_id)
         if is_active is not None:
             stmt = stmt.where(MembershipPlan.is_active.is_(is_active))
     else:
+        user_gym_id: int | None = None
+        if current_user.role == UserRole.MEMBER:
+            user_gym_id = db.scalar(
+                select(Member.gym_id).where(Member.user_id == current_user.id)
+            )
+        elif current_user.role == UserRole.TRAINER:
+            user_gym_id = db.scalar(
+                select(Trainer.gym_id).where(Trainer.user_id == current_user.id)
+            )
+        if user_gym_id is None:
+            return PaginatedResponse(
+                items=[], total=0, page=page, page_size=page_size, total_pages=1
+            )
+        if gym_id is not None and gym_id != user_gym_id:
+            raise AppException(
+                status.HTTP_403_FORBIDDEN,
+                "Access denied for another gym's plans.",
+                code="cross_gym_forbidden",
+            )
         stmt = stmt.join(MembershipPlan.gym).where(
+            MembershipPlan.gym_id == user_gym_id,
             MembershipPlan.is_active.is_(True),
             Gym.is_active.is_(True),
         )
-        if gym_id is not None:
-            stmt = stmt.where(MembershipPlan.gym_id == gym_id)
 
     if search and search.strip():
         term = f"%{search.strip()}%"
@@ -82,16 +100,10 @@ def list_plans(
 @router.post("", response_model=MembershipPlanRead, status_code=status.HTTP_201_CREATED)
 def create_plan(
     payload: MembershipPlanCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MembershipPlanRead:
     target_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=payload.gym_id)
-    if target_gym_id is None:
-        raise AppException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "gym_id is required when creating a plan as super admin.",
-            code="gym_id_required",
-        )
     if db.get(Gym, target_gym_id) is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
 
@@ -122,7 +134,7 @@ def create_plan(
 @router.get("/{plan_id}", response_model=MembershipPlanRead)
 def get_plan(
     plan_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MembershipPlanRead:
     plan = db.scalar(
@@ -140,7 +152,7 @@ def get_plan(
 def update_plan(
     plan_id: int,
     payload: MembershipPlanUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MembershipPlanRead:
     plan = db.scalar(
@@ -182,7 +194,7 @@ def update_plan(
 @router.delete("/{plan_id}", response_model=MessageResponse)
 def delete_plan(
     plan_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     plan = db.get(MembershipPlan, plan_id)

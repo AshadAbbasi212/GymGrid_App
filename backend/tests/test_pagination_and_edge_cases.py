@@ -6,38 +6,43 @@ from app.services.serializers import today_utc
 from tests.conftest import login_and_get_headers
 
 
-def test_public_endpoints_and_gym_requests(client: TestClient, seeded_env: dict) -> None:
-    pub_resp = client.get("/api/v1/public/gyms?search=Alpha")
-    assert pub_resp.status_code == 200
-    items = pub_resp.json()["items"]
-    assert len(items) == 1
-    assert items[0]["name"] == "Alpha Gym"
-    assert len(items[0]["plans"]) == 1
-
-    req_resp = client.post(
-        "/api/v1/public/gym-requests",
-        json={
-            "name": "Owner Inquiry",
-            "email": "owner@example.com",
-            "phone": "555-8888",
-            "message": "Please register our new gym.",
-        },
+def test_removed_public_and_onboard_endpoints_and_member_plan_scope(
+    client: TestClient, seeded_env: dict
+) -> None:
+    assert client.get("/api/v1/public/gyms").status_code == 404
+    assert (
+        client.post(
+            "/api/v1/public/gym-requests",
+            json={
+                "name": "Owner Inquiry",
+                "email": "owner@example.com",
+                "phone": "555-8888",
+                "message": "Please register our new gym.",
+            },
+        ).status_code
+        == 404
     )
-    assert req_resp.status_code == 201
-    req_id = req_resp.json()["id"]
 
-    super_headers = login_and_get_headers(client, "superadmin", seeded_env["password"])
-    list_req = client.get("/api/v1/gym-requests?status=pending", headers=super_headers)
-    assert list_req.status_code == 200
-    assert any(item["id"] == req_id for item in list_req.json()["items"])
-
-    approve = client.patch(
-        f"/api/v1/gym-requests/{req_id}",
-        headers=super_headers,
-        json={"status": "approved"},
+    member1_headers = login_and_get_headers(client, "member1", seeded_env["password"])
+    assert (
+        client.post(
+            "/api/v1/member/me/onboard",
+            headers=member1_headers,
+            json={"gym_id": seeded_env["gym1"].id, "membership_plan_id": seeded_env["plan1"].id},
+        ).status_code
+        == 404
     )
-    assert approve.status_code == 200
-    assert approve.json()["status"] == "approved"
+
+    plans_resp = client.get("/api/v1/plans", headers=member1_headers)
+    assert plans_resp.status_code == 200
+    assert [p["id"] for p in plans_resp.json()["items"]] == [seeded_env["plan1"].id]
+    assert (
+        client.get(
+            f"/api/v1/plans?gym_id={seeded_env['gym2'].id}",
+            headers=member1_headers,
+        ).status_code
+        == 403
+    )
 
 
 def test_member_crud_filtering_pagination_and_guards(

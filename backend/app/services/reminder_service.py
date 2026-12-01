@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select, update
@@ -16,6 +17,8 @@ from app.services.email_service import EmailBackend
 from app.services.serializers import compute_expiry_info, format_money, today_utc
 
 # from app.services.email_service import get_email_backend
+
+logger = logging.getLogger("gymgrid.reminders")
 
 
 def evaluate_member_reminder(
@@ -147,7 +150,8 @@ def run_due_and_renewal_reminders(
     gym_id: int | None = None,
     email_backend: EmailBackend | None = None,
 ) -> ReminderRunSummary:
-    # Outbound reminder email dispatch is commented out for now; reminders log for Member & Admin.
+    # Outbound reminder email dispatch is commented out;
+    # reminders still log in-app for Member & Admin.
     # backend = email_backend or get_email_backend()
     _ = email_backend
     today = today_utc()
@@ -193,7 +197,11 @@ def run_due_and_renewal_reminders(
             skipped_recent += 1
             continue
 
-        # backend.send_email(to=member.user.email, subject=subject, body=body)
+        # Uncomment below (and `backend = ...` above) when you want to send reminder emails too:
+        # try:
+        #     backend.send_email(to=member.user.email, subject=subject, body=body)
+        # except Exception as exc:
+        #     logger.warning("Failed to send reminder email to %s: %s", member.user.email, exc)
         db.add(
             ReminderLog(
                 member_id=member.id,

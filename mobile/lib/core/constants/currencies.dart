@@ -1,0 +1,68 @@
+/// ISO 4217 world currency metadata for club currency configuration.
+class CurrencyOption {
+  const CurrencyOption({
+    required this.code,
+    required this.name,
+    required this.symbol,
+  });
+
+  final String code;
+  final String name;
+  final String symbol;
+}
+
+const List<CurrencyOption> kWorldCurrencies = [
+  CurrencyOption(code: 'USD', name: 'US Dollar', symbol: r'$'),
+  CurrencyOption(code: 'PKR', name: 'Pakistani Rupee', symbol: 'Rs'),
+  CurrencyOption(code: 'EUR', name: 'Euro', symbol: '€'),
+  CurrencyOption(code: 'GBP', name: 'British Pound', symbol: '£'),
+  CurrencyOption(code: 'AED', name: 'UAE Dirham', symbol: 'AED'),
+  CurrencyOption(code: 'SAR', name: 'Saudi Riyal', symbol: 'SAR'),
+  CurrencyOption(code: 'INR', name: 'Indian Rupee', symbol: '₹'),
+  CurrencyOption(code: 'CAD', name: 'Canadian Dollar', symbol: r'CA$'),
+  CurrencyOption(code: 'AUD', name: 'Australian Dollar', symbol: r'A$'),
+  CurrencyOption(code: 'JPY', name: 'Japanese Yen', symbol: '¥'),
+  CurrencyOption(code: 'CHF', name: 'Swiss Franc', symbol: 'CHF'),
+  CurrencyOption(code: 'BRL', name: 'Brazilian Real', symbol: r'R$'),
+  CurrencyOption(code: 'CNY', name: 'Chinese Yuan', symbol: '¥'),
+  CurrencyOption(code: 'SGD', name: 'Singapore Dollar', symbol: r'S$'),
+  CurrencyOption(code: 'MYR', name: 'Malaysian Ringgit', symbol: 'RM'),
+  CurrencyOption(code: 'TRY', name: 'Turkish Lira', symbol: '₺'),
+  CurrencyOption(code: 'KWD', name: 'Kuwaiti Dinar', symbol: 'KD'),
+  CurrencyOption(code: 'QAR', name: 'Qatari Riyal', symbol: 'QR'),
+  CurrencyOption(code: 'OMR', name: 'Omani Rial', symbol: 'OMR'),
+  CurrencyOption(code: 'BHD', name: 'Bahraini Dinar', symbol: 'BD'),
+  CurrencyOption(code: 'KRW', name: 'South Korean Won', symbol: '₩'),
+  CurrencyOption(code: 'NZD', name: 'New Zealand Dollar', symbol: r'NZ$'),
+  CurrencyOption(code: 'ZAR', name: 'South African Rand', symbol: 'R'),
+  CurrencyOption(code: 'NGN', name: 'Nigerian Naira', symbol: '₦'),
+  CurrencyOption(code: 'EGP', name: 'Egyptian Pound', symbol: 'E£'),
+  CurrencyOption(code: 'IDR', name: 'Indonesian Rupiah', symbol: 'Rp'),
+  CurrencyOption(code: 'THB', name: 'Thai Baht', symbol: '฿'),
+  CurrencyOption(code: 'PHP', name: 'Philippine Peso', symbol: '₱'),
+  CurrencyOption(code: 'VND', name: 'Vietnamese Dong', symbol: '₫'),
+  CurrencyOption(code: 'MXN', name: 'Mexican Peso', symbol: r'MX$'),
+  CurrencyOption(code: 'ARS', name: 'Argentine Peso', symbol: r'AR$'),
+  CurrencyOption(code: 'CLP', name: 'Chilean Peso', symbol: r'CLP$'),
+  CurrencyOption(code: 'COP', name: 'Colombian Peso', symbol: r'COP$'),
+  CurrencyOption(code: 'SEK', name: 'Swedish Krona', symbol: 'kr'),
+  CurrencyOption(code: 'NOK', name: 'Norwegian Krone', symbol: 'kr'),
+  CurrencyOption(code: 'DKK', name: 'Danish Krone', symbol: 'kr'),
+  CurrencyOption(code: 'PLN', name: 'Polish Zloty', symbol: 'zł'),
+  CurrencyOption(code: 'CZK', name: 'Czech Koruna', symbol: 'Kč'),
+  CurrencyOption(code: 'HUF', name: 'Hungarian Forint', symbol: 'Ft'),
+  CurrencyOption(code: 'RON', name: 'Romanian Leu', symbol: 'lei'),
+  CurrencyOption(code: 'BDT', name: 'Bangladeshi Taka', symbol: '৳'),
+  CurrencyOption(code: 'LKR', name: 'Sri Lankan Rupee', symbol: 'Rs'),
+  CurrencyOption(code: 'NPR', name: 'Nepalese Rupee', symbol: 'Rs'),
+  CurrencyOption(code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh'),
+  CurrencyOption(code: 'GHS', name: 'Ghanaian Cedi', symbol: '₵'),
+  CurrencyOption(code: 'MAD', name: 'Moroccan Dirham', symbol: 'MAD'),
+  CurrencyOption(code: 'TND', name: 'Tunisian Dinar', symbol: 'TND'),
+  CurrencyOption(code: 'HKD', name: 'Hong Kong Dollar', symbol: r'HK$'),
+  CurrencyOption(code: 'TWD', name: 'New Taiwan Dollar', symbol: r'NT$'),
+  CurrencyOption(code: 'ILS', name: 'Israeli New Shekel', symbol: '₪'),
+  CurrencyOption(code: 'JOD', name: 'Jordanian Dinar', symbol: 'JD'),
+  CurrencyOption(code: 'LBP', name: 'Lebanese Pound', symbol: 'LBP'),
+  CurrencyOption(code: 'IQD', name: 'Iraqi Dinar', symbol: 'IQD'),
+];

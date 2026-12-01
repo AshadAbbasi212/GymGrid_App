@@ -20,7 +20,6 @@ from app.schemas.locker import LockerRead
 from app.schemas.member import (
     MemberChangePlanRequest,
     MemberDetailRead,
-    MemberOnboardRequest,
     MemberSelfProfileRead,
 )
 from app.schemas.operations import (
@@ -32,7 +31,6 @@ from app.schemas.operations import (
 from app.schemas.payment import PaymentRead
 from app.services.membership_service import (
     assign_plan_to_member,
-    unassign_member_locker,
     validate_plan_belongs_to_gym,
 )
 from app.services.pagination import paginate_scalars
@@ -78,48 +76,6 @@ def get_my_member_profile(
     )
 
 
-@router.post("/me/onboard", response_model=MemberDetailRead, status_code=status.HTTP_201_CREATED)
-def onboard_member(
-    payload: MemberOnboardRequest,
-    current_user: Annotated[User, Depends(require_role(UserRole.MEMBER))],
-    db: Annotated[Session, Depends(get_db)],
-) -> MemberDetailRead:
-    existing = _load_member_for_user(db, current_user.id)
-    if existing is not None:
-        raise AppException(
-            status.HTTP_409_CONFLICT,
-            "Member profile is already registered. Use change-plan to switch or renew plans.",
-            code="already_onboarded",
-        )
-
-    gym = db.get(Gym, payload.gym_id)
-    if gym is None or not gym.is_active:
-        raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
-    plan = validate_plan_belongs_to_gym(db, payload.membership_plan_id, gym.id)
-
-    current_user.phone = payload.phone.strip()
-    current_user.address = payload.address.strip()
-    db.add(current_user)
-
-    member = Member(user_id=current_user.id, gym_id=gym.id, is_active=False)
-    db.add(member)
-    db.flush()
-
-    assign_plan_to_member(
-        db=db,
-        member=member,
-        plan=plan,
-        create_payment=True,
-        payment_method=payload.payment_method,
-        payment_status=PaymentStatus.PENDING,
-        notes=f"Self-registration: {plan.name}",
-    )
-    db.commit()
-    reloaded = _load_member_for_user(db, current_user.id)
-    assert reloaded is not None
-    return serialize_member_detail(reloaded, db=db)
-
-
 @router.post("/me/change-plan", response_model=MemberDetailRead)
 def change_my_plan(
     payload: MemberChangePlanRequest,
@@ -130,24 +86,19 @@ def change_my_plan(
     if member is None:
         raise AppException(
             status.HTTP_404_NOT_FOUND,
-            "Please complete registration by selecting a gym and plan first.",
-            code="member_not_onboarded",
+            "Member profile not found. Ask your gym admin to add you to a gym.",
+            code="member_not_found",
         )
 
-    gym = db.get(Gym, payload.gym_id)
+    gym = db.get(Gym, member.gym_id)
     if gym is None or not gym.is_active:
-        raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
-    plan = validate_plan_belongs_to_gym(db, payload.membership_plan_id, gym.id)
+        raise AppException(
+            status.HTTP_404_NOT_FOUND, "Gym not found or inactive.", code="gym_not_found"
+        )
+    plan = validate_plan_belongs_to_gym(db, payload.membership_plan_id, member.gym_id)
 
-    switching_gym = member.gym_id != gym.id
-    if switching_gym:
-        unassign_member_locker(db, member.id)
-        member.assigned_trainer_id = None
-        member.gym_id = gym.id
-        next_active = False
-    else:
-        _, is_expired, _ = compute_expiry_info(member)
-        next_active = bool(member.is_active and not is_expired)
+    _, is_expired, _ = compute_expiry_info(member)
+    next_active = bool(member.is_active and not is_expired)
 
     assign_plan_to_member(
         db=db,

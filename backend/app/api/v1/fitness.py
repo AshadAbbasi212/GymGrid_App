@@ -36,8 +36,8 @@ def _get_member_or_404(db: Session, user_id: int) -> Member:
     if member is None:
         raise AppException(
             status.HTTP_404_NOT_FOUND,
-            "Complete gym onboarding before using fitness tools.",
-            code="member_not_onboarded",
+            "Member profile not found. Ask your gym admin to add you to a gym.",
+            code="member_not_found",
         )
     return member
 

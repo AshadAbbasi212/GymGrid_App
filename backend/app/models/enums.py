@@ -2,7 +2,6 @@ import enum
 
 
 class UserRole(enum.StrEnum):
-    SUPER_ADMIN = "super_admin"
     GYM_ADMIN = "gym_admin"
     TRAINER = "trainer"
     MEMBER = "member"
@@ -18,12 +17,6 @@ class PaymentStatus(enum.StrEnum):
     PAID = "paid"
     PENDING = "pending"
     FAILED = "failed"
-
-
-class RequestStatus(enum.StrEnum):
-    PENDING = "pending"
-    APPROVED = "approved"
-    REJECTED = "rejected"
 
 
 class ReminderType(enum.StrEnum):

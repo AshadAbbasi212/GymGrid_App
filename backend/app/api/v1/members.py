@@ -68,7 +68,7 @@ def _load_member_or_404(db: Session, member_id: int) -> Member:
 
 @router.get("", response_model=PaginatedResponse[MemberRead])
 def list_members(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     plan_id: int | None = Query(default=None),
@@ -161,16 +161,10 @@ def list_members(
 @router.post("", response_model=MemberDetailRead, status_code=status.HTTP_201_CREATED)
 def create_member(
     payload: MemberCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberDetailRead:
     target_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=payload.gym_id)
-    if target_gym_id is None:
-        raise AppException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "gym_id is required when creating a member as super admin.",
-            code="gym_id_required",
-        )
     if db.get(Gym, target_gym_id) is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
 
@@ -282,7 +276,7 @@ def create_member(
 @router.get("/{member_id}", response_model=MemberDetailRead)
 def get_member(
     member_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberDetailRead:
     member = _load_member_or_404(db, member_id)
@@ -294,7 +288,7 @@ def get_member(
 def update_member(
     member_id: int,
     payload: MemberUpdate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberDetailRead:
     member = _load_member_or_404(db, member_id)
@@ -366,7 +360,7 @@ def update_member(
 def assign_plan(
     member_id: int,
     payload: MemberAssignPlanRequest,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberDetailRead:
     member = _load_member_or_404(db, member_id)
@@ -402,7 +396,7 @@ def assign_plan(
 def assign_trainer_to_member(
     member_id: int,
     payload: MemberAssignTrainerRequest,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberDetailRead:
     member = _load_member_or_404(db, member_id)
@@ -444,7 +438,7 @@ def assign_trainer_to_member(
 @router.post("/{member_id}/activate", response_model=MemberRead)
 def activate_member(
     member_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberRead:
     member = _load_member_or_404(db, member_id)
@@ -467,7 +461,7 @@ def activate_member(
 @router.post("/{member_id}/deactivate", response_model=MemberRead)
 def deactivate_member(
     member_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MemberRead:
     member = _load_member_or_404(db, member_id)
@@ -490,7 +484,7 @@ def deactivate_member(
 @router.delete("/{member_id}", response_model=MessageResponse)
 def delete_member(
     member_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     member = _load_member_or_404(db, member_id)
@@ -515,7 +509,7 @@ def delete_member(
 @router.get("/{member_id}/payments", response_model=PaginatedResponse[PaymentRead])
 def list_member_payments(
     member_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),

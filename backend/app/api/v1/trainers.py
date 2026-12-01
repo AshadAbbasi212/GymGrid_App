@@ -301,7 +301,7 @@ def get_member_progress_for_trainer(
     member_id: int,
     current_user: Annotated[
         User,
-        Depends(require_role(UserRole.TRAINER, UserRole.GYM_ADMIN, UserRole.SUPER_ADMIN)),
+        Depends(require_role(UserRole.TRAINER, UserRole.GYM_ADMIN)),
     ],
     db: Annotated[Session, Depends(get_db)],
 ) -> TrainerMemberProgressRead:
@@ -424,16 +424,10 @@ def list_trainers(
 @router.post("", response_model=TrainerRead, status_code=status.HTTP_201_CREATED)
 def create_trainer(
     payload: TrainerCreate,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> TrainerRead:
     target_gym_id = resolve_scoped_gym_id(current_user, db, requested_gym_id=payload.gym_id)
-    if target_gym_id is None:
-        raise AppException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "gym_id is required when creating a trainer as super admin.",
-            code="gym_id_required",
-        )
     if db.get(Gym, target_gym_id) is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "Gym not found.", code="gym_not_found")
 
@@ -501,7 +495,7 @@ def update_trainer(
     payload: TrainerUpdate,
     current_user: Annotated[
         User,
-        Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN, UserRole.TRAINER)),
+        Depends(require_role(UserRole.GYM_ADMIN, UserRole.TRAINER)),
     ],
     db: Annotated[Session, Depends(get_db)],
 ) -> TrainerRead:
@@ -551,7 +545,7 @@ def update_trainer(
 @router.delete("/{trainer_id}", response_model=MessageResponse)
 def delete_trainer(
     trainer_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
     trainer = _load_trainer_or_404(db, trainer_id)
@@ -586,7 +580,7 @@ def add_trainer_availability(
     payload: TrainerAvailabilityCreate,
     current_user: Annotated[
         User,
-        Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN, UserRole.TRAINER)),
+        Depends(require_role(UserRole.GYM_ADMIN, UserRole.TRAINER)),
     ],
     db: Annotated[Session, Depends(get_db)],
 ) -> TrainerAvailabilityRead:
@@ -623,7 +617,7 @@ def delete_trainer_availability(
     slot_id: int,
     current_user: Annotated[
         User,
-        Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN, UserRole.TRAINER)),
+        Depends(require_role(UserRole.GYM_ADMIN, UserRole.TRAINER)),
     ],
     db: Annotated[Session, Depends(get_db)],
 ) -> MessageResponse:
@@ -718,8 +712,8 @@ def create_trainer_booking(
         if member is None:
             raise AppException(
                 status.HTTP_404_NOT_FOUND,
-                "Member onboarding required.",
-                code="member_not_onboarded",
+                "Member profile not found. Ask your gym admin to add you to a gym.",
+                code="member_not_found",
             )
         if member.gym_id != trainer.gym_id:
             raise AppException(
@@ -727,7 +721,7 @@ def create_trainer_booking(
                 "You can only book trainers at your own gym.",
                 code="cross_gym_forbidden",
             )
-    elif current_user.role in (UserRole.GYM_ADMIN, UserRole.SUPER_ADMIN):
+    elif current_user.role == UserRole.GYM_ADMIN:
         assert_gym_access(current_user, db, trainer.gym_id)
         if payload.member_id is None:
             raise AppException(

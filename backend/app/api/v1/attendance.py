@@ -73,7 +73,7 @@ def _load_attendance_or_404(db: Session, record_id: int) -> AttendanceRecord:
 
 @router.get("/summary", response_model=AttendanceSummaryRead)
 def get_attendance_summary(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     attendance_date: date | None = Query(default=None),
@@ -104,7 +104,7 @@ def get_attendance_summary(
 
 @router.get("", response_model=PaginatedResponse[AttendanceRead])
 def list_attendance(
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
     gym_id: int | None = Query(default=None),
     attendance_date: date | None = Query(default=None),
@@ -159,7 +159,7 @@ def list_attendance(
 @router.post("/check-in", response_model=AttendanceRead, status_code=status.HTTP_201_CREATED)
 def check_in_member(
     payload: AttendanceCheckInRequest,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> AttendanceRead:
     member = db.scalar(
@@ -228,7 +228,7 @@ def check_in_member(
 @router.post("/check-out", response_model=AttendanceRead)
 def check_out_by_member(
     payload: AttendanceCheckOutRequest,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> AttendanceRead:
     if payload.member_id is None:
@@ -278,7 +278,7 @@ def check_out_by_member(
 @router.post("/{record_id}/check-out", response_model=AttendanceRead)
 def check_out_record(
     record_id: int,
-    current_user: Annotated[User, Depends(require_role(UserRole.SUPER_ADMIN, UserRole.GYM_ADMIN))],
+    current_user: Annotated[User, Depends(require_role(UserRole.GYM_ADMIN))],
     db: Annotated[Session, Depends(get_db)],
 ) -> AttendanceRead:
     record = _load_attendance_or_404(db, record_id)

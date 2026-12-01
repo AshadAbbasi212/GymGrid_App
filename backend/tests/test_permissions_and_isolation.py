@@ -6,12 +6,11 @@ from tests.conftest import login_and_get_headers
 def test_role_based_access_control(client: TestClient, seeded_env: dict) -> None:
     member_headers = login_and_get_headers(client, "member1", seeded_env["password"])
     admin1_headers = login_and_get_headers(client, "admin1", seeded_env["password"])
-    super_headers = login_and_get_headers(client, "superadmin", seeded_env["password"])
 
     # Unauthenticated access rejected
     assert client.get("/api/v1/members").status_code == 401
 
-    # Member cannot access gym admin or super admin endpoints
+    # Member cannot access gym admin endpoints or create gyms
     assert client.get("/api/v1/members", headers=member_headers).status_code == 403
     assert client.post(
         "/api/v1/gyms",
@@ -19,18 +18,33 @@ def test_role_based_access_control(client: TestClient, seeded_env: dict) -> None
         json={"name": "Rogue Gym", "address": "Nowhere", "contact_number": "12345"},
     ).status_code == 403
 
-    # Gym admin cannot create gyms or manage gym admins
+    # Existing gym admin already has a gym and cannot create a second gym
     assert client.post(
         "/api/v1/gyms",
         headers=admin1_headers,
         json={"name": "Rogue Gym", "address": "Nowhere", "contact_number": "12345"},
-    ).status_code == 403
-    assert client.get("/api/v1/gym-admins", headers=admin1_headers).status_code == 403
+    ).status_code == 409
 
-    # Super admin can create gyms
+    # Removed super-admin endpoints return 404
+    assert client.get("/api/v1/gym-admins", headers=admin1_headers).status_code == 404
+    assert client.get("/api/v1/gym-requests", headers=admin1_headers).status_code == 404
+
+    # Newly registered gym admin can create their own gym directly
+    reg_resp = client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "gamma_admin",
+            "email": "gamma@example.com",
+            "password": "Password123!",
+            "first_name": "Gamma",
+            "last_name": "Owner",
+        },
+    )
+    assert reg_resp.status_code == 201
+    gamma_headers = {"Authorization": f"Bearer {reg_resp.json()['access_token']}"}
     resp = client.post(
         "/api/v1/gyms",
-        headers=super_headers,
+        headers=gamma_headers,
         json={"name": "Gamma Gym", "address": "303 Gamma Way", "contact_number": "333-333-3333"},
     )
     assert resp.status_code == 201

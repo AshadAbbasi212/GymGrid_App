@@ -28,11 +28,10 @@ from app.models.enums import (
     PaymentMethod,
     PaymentStatus,
     ProductCategory,
-    RequestStatus,
     StoreOrderStatus,
     UserRole,
 )
-from app.models.gym import Gym, GymAdmin, GymRequest
+from app.models.gym import Gym, GymAdmin
 from app.models.locker import Locker
 from app.models.membership import Member, MembershipPlan
 from app.models.payment import Payment
@@ -73,20 +72,7 @@ def get_or_create_user(
 def seed_database() -> None:
     today = datetime.now(UTC).date()
     with SessionLocal() as db:
-        # 1. Super Admin
-        get_or_create_user(
-            db,
-            username="superadmin",
-            email="superadmin@gymgrid.example.com",
-            password="SuperAdmin123!",
-            first_name="System",
-            last_name="Administrator",
-            role=UserRole.SUPER_ADMIN,
-            phone="+1-555-0100",
-            address="GymGrid HQ",
-        )
-
-        # 2. Sample Gyms
+        # 1. Sample Gyms
         iron_peak = db.scalar(select(Gym).where(Gym.name == "Iron Peak Fitness"))
         if iron_peak is None:
             iron_peak = Gym(
@@ -338,19 +324,7 @@ def seed_database() -> None:
             locker=uc_l1,
         )
 
-        # 7. Sample Gym Request
-        if db.scalar(select(GymRequest.id).limit(1)) is None:
-            db.add(
-                GymRequest(
-                    name="Summit Barbell Club",
-                    email="owner@summitbarbell.example.com",
-                    phone="+1-555-0301",
-                    message="Looking to onboard our 2-location strength studio onto GymGrid.",
-                    status=RequestStatus.PENDING,
-                )
-            )
-
-        # 8. Sample Store Products (Supplements, Drinks & Snacks)
+        # 7. Sample Store Products (Supplements, Drinks & Snacks)
         def ensure_product(
             gym: Gym,
             name: str,
